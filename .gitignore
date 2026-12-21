@@ -2,8 +2,10 @@ node_modules/
 .env
 .env.local
 .env.*.local
-dist/
 .next/
+dist/
 .turbo/
 *.log
-EOF
+*.tsbuildinfo
+.planning/.active_plan
+.codebase-memory/

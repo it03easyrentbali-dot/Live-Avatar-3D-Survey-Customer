@@ -16,6 +16,9 @@
 - Secret/ignored-path audit passed: no `.env.local` exists and environment, dependency, build, active-plan, and graph paths are ignored.
 - Live Anam WebRTC/greeting/mic acceptance remains unverified because private provider credentials/persona were not supplied.
 - Created feature commit `2466d9131d393e03a2857d13ffa342b7a0c17c4a` on `feat/anam-avatar-mvp`; it remains local and unpushed.
+- Replaced the generic Arial body stack with the locally bundled Hanken Grotesk variable font; Georgia display typography remains unchanged.
+- Refinement checks passed: `bun run lint`, `bunx tsc --noEmit` (through the existing temporary Bun shim, run after build to avoid `.next` output contention), and `bun run build`.
+- Impeccable typography detector passed on `src/app/globals.css` and `src/app/layout.tsx` with no findings; no findings were suppressed or left standing.
 
 ### Test Results
 | Test | Expected | Actual | Status |

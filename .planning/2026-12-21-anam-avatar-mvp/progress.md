@@ -15,6 +15,7 @@
 - Final localhost smoke passed: GET `/` returned HTTP 200; POST `/api/anam/session-token` with empty credentials returned HTTP 400 JSON naming the missing settings. The server was stopped after the check.
 - Secret/ignored-path audit passed: no `.env.local` exists and environment, dependency, build, active-plan, and graph paths are ignored.
 - Live Anam WebRTC/greeting/mic acceptance remains unverified because private provider credentials/persona were not supplied.
+- Created feature commit `2466d9131d393e03a2857d13ffa342b7a0c17c4a` on `feat/anam-avatar-mvp`; it remains local and unpushed.
 
 ### Test Results
 | Test | Expected | Actual | Status |

@@ -4,7 +4,7 @@
 Build a local-only Next.js customer simulation with a secure Anam session-token endpoint, realistic full-duplex avatar widget, editable rental knowledge, review documentation, and verified local checks.
 
 ## Next Step
-Perform the scoped Git add/commit, verify the commit and worktree, and hand off the feature branch with the recommended push command.
+Team reviewer can add private Anam credentials, validate the live voice session, and push `feat/anam-avatar-mvp` using the command in the handoff.
 
 ## Current Phase
 Phase 5
@@ -34,9 +34,9 @@ Phase 5
 
 ### Phase 5: Delivery
 - [x] Review outputs
-- [ ] Commit verified scoped changes and record immutable ID
-- [ ] Deliver branch and exact push command
-- **Status:** in_progress
+- [x] Commit verified scoped changes and record immutable ID
+- [x] Deliver branch and exact push command
+- **Status:** complete
 
 ## Decisions Made
 | Decision | Rationale |

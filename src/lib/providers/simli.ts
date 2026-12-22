@@ -1,4 +1,5 @@
 const SIMLI_API = "https://api.simli.ai";
+const SIMLI_REQUEST_TIMEOUT_MS = 30_000;
 
 export async function createSimliSession() {
   const apiKey = process.env.SIMLI_API_KEY?.trim();
@@ -18,13 +19,13 @@ export async function createSimliSession() {
         headers,
         body: JSON.stringify({ faceId, apiVersion: "v2" }),
         cache: "no-store",
-        signal: AbortSignal.timeout(12_000),
+        signal: AbortSignal.timeout(SIMLI_REQUEST_TIMEOUT_MS),
       }),
       fetch(`${SIMLI_API}/compose/ice`, {
         method: "GET",
         headers,
         cache: "no-store",
-        signal: AbortSignal.timeout(12_000),
+        signal: AbortSignal.timeout(SIMLI_REQUEST_TIMEOUT_MS),
       }),
     ]);
     if (!tokenResponse.ok || !iceResponse.ok) {
@@ -48,7 +49,13 @@ export async function createSimliSession() {
     }
 
     return Response.json({ provider: "simli", session: { sessionToken, iceServers: icePayload } }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+  } catch (reason) {
+    if (reason instanceof Error && reason.name === "TimeoutError") {
+      return Response.json({
+        code: "PROVIDER_TIMEOUT",
+        error: "Koneksi ke Simli melewati batas waktu saat membuat sesi. Coba lagi; jika berulang, periksa koneksi internet Anda.",
+      }, { status: 504 });
+    }
     return Response.json({ code: "PROVIDER_UNREACHABLE", error: "Tidak dapat menghubungi layanan Simli. Periksa koneksi lalu coba lagi." }, { status: 502 });
   }
 }

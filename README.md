@@ -85,7 +85,7 @@ The official `simli-client@3.2.0` package is installed and its declaration file 
 
 Use `SIMLI_FACE_ID` for the selected avatar. Existing local setups using `FACE_ID_SIMLI` are accepted as an alias. The UI measures click-to-first-frame when a session succeeds; no latency score is claimed without that observation. Simli's streaming avatar does not supply a conversational AI backend in this integration.
 
-Local checks on 2026-12-22: `.env.local` had both Simli values configured; the adapter accepts `SIMLI_FACE_ID` and the existing alias `FACE_ID_SIMLI`. `GET /api/avatar/providers` reported Simli enabled and ready. `POST /api/avatar/session` returned HTTP 200 with a session token and four ICE servers; values were not printed or stored in docs. Browser QA opened the panel but got `Permission denied` from `getUserMedia`, so no avatar frame, lip-sync, or latency was verified. The QA browser was closed; the local dev server remains available for manual testing at <http://127.0.0.1:3002>.
+Local checks on 2026-12-22: `.env.local` had both Simli values configured; the adapter accepts `SIMLI_FACE_ID` and the existing alias `FACE_ID_SIMLI`. `GET /api/avatar/providers` reported Simli enabled and ready. `POST /api/avatar/session` returned HTTP 200 with a session token and four ICE servers; values were not printed or stored in docs. One request hit the former 12-second upstream timeout and returned 502; the route now allows 30 seconds and returns a distinct 504 `PROVIDER_TIMEOUT` if Simli still does not respond. A retry returned HTTP 200. Avatar render, lip-sync, and latency still need a successful WebRTC session to verify. The local dev server remains available for manual testing at <http://127.0.0.1:3002>.
 
 ### Latest local bitHuman check (2026-12-22)
 

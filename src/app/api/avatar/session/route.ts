@@ -1,5 +1,6 @@
 import { createAnamSessionToken } from "@/lib/providers/anam";
 import { createBitHumanSession } from "@/lib/providers/bithuman";
+import { createSimliSession } from "@/lib/providers/simli";
 import { getActiveAvatarProvider, isProviderEnabled, providerCredentialsReady } from "@/lib/providers/registry";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,11 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ code: "PROVIDER_DISABLED", error: "Provider avatar aktif belum diaktifkan atau konfigurasinya belum lengkap." }, { status: 403 });
   }
   if (!providerCredentialsReady(provider)) {
-    const names = provider === "anam" ? ["ANAM_API_KEY", "ANAM_PERSONA_ID"] : ["BITHUMAN_API_KEY", "BITHUMAN_AGENT_CODE"];
+    const names = provider === "anam"
+      ? ["ANAM_API_KEY", "ANAM_PERSONA_ID"]
+      : provider === "bithuman"
+        ? ["BITHUMAN_API_KEY", "BITHUMAN_AGENT_CODE"]
+        : ["SIMLI_API_KEY", "SIMLI_FACE_ID"];
     const missing = names.filter((name) => !process.env[name]?.trim());
     return Response.json({ code: "PROVIDER_CONFIG_MISSING", error: `Konfigurasi provider belum lengkap (${missing.join(", ")}). Isi .env.local lalu mulai ulang server.` }, { status: 400 });
   }
@@ -23,5 +28,6 @@ export async function POST(request: Request): Promise<Response> {
     }
     return createBitHumanSession(fingerprint);
   }
+  if (provider === "simli") return createSimliSession();
   return Response.json({ code: "PROVIDER_PENDING", error: "Provider ini belum tersedia untuk sesi benchmark." }, { status: 501 });
 }

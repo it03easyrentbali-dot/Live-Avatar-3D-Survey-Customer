@@ -12,7 +12,7 @@ export type AvatarProviderSummary = {
 
 export type AvatarProvidersResponse = {
   activeProvider: AvatarProviderId | null;
-  progress: "2/4";
+  progress: "3/4";
   providers: AvatarProviderSummary[];
 };
 

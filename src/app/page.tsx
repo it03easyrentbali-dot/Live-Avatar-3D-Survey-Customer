@@ -23,7 +23,15 @@ import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { EasyRentAvatarWidget } from "@/components/avatar/EasyRentAvatarWidget";
 import { EasyRentBitHumanWidget } from "@/components/avatar/EasyRentBitHumanWidget";
+import { EasyRentSimliWidget } from "@/components/avatar/EasyRentSimliWidget";
 import type { AvatarProviderId } from "@/lib/providers/types";
+
+const providerNames: Record<AvatarProviderId, string> = {
+  anam: "Anam AI",
+  bithuman: "bitHuman · Kadek",
+  simli: "Simli · Realistic Male",
+  hedra: "Hedra",
+};
 
 const fleet = [
   { category: "Kota & pantai", name: "Brio / Agya", detail: "City car · 4 penumpang", price: "Mulai Rp 250.000", image: "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=1000&q=85", alt: "Mobil city car melaju di jalan pesisir" },
@@ -39,14 +47,18 @@ export default function Home() {
   const [avatarProvider, setAvatarProvider] = useState<AvatarProviderId | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [activeProvider, setActiveProvider] = useState<AvatarProviderId | null>(null);
+  const [activeProviderReady, setActiveProviderReady] = useState(false);
   const [providersLoaded, setProvidersLoaded] = useState(false);
   useEffect(() => {
     let cancelled = false;
     void fetch("/api/avatar/providers", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Status provider belum dapat dimuat.");
-        const status = await response.json() as { activeProvider: AvatarProviderId | null };
-        if (!cancelled) setActiveProvider(status.activeProvider);
+        const status = await response.json() as { activeProvider: AvatarProviderId | null; providers: Array<{ id: AvatarProviderId; ready: boolean }> };
+        if (!cancelled) {
+          setActiveProvider(status.activeProvider);
+          setActiveProviderReady(Boolean(status.activeProvider && status.providers.find((provider) => provider.id === status.activeProvider)?.ready));
+        }
       })
       .catch((reason: unknown) => {
         if (!cancelled) setLaunchError(reason instanceof Error ? reason.message : "Status provider belum dapat dimuat.");
@@ -64,8 +76,12 @@ export default function Home() {
       setLaunchError("Provider aktif belum dipilih di .env.local.");
       return;
     }
+    if (!activeProviderReady) {
+      setLaunchError("Konfigurasi provider aktif belum lengkap. Periksa .env.local sebelum memulai sesi.");
+      return;
+    }
     setAvatarProvider(activeProvider);
-    if (activeProvider === "anam") {
+    if (activeProvider === "anam" || activeProvider === "simli") {
       const request = navigator.mediaDevices?.getUserMedia
         ? navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
         : Promise.reject(new Error("Browser ini belum menyediakan akses mikrofon. Gunakan browser versi terbaru."));
@@ -134,7 +150,7 @@ export default function Home() {
             <span className="route-note-arrow"><ArrowUpRight size={17} aria-hidden="true" /></span>
           </div>
         </div>
-        <div className="benchmark-status-bar" aria-label="Status benchmark avatar"><span className="benchmark-count">2/4</span><span><strong>bitHuman — Kadek</strong><small>Kartun 3D cowok · kandidat aktif</small></span><span className="benchmark-divider" /><span><strong>Anam AI</strong><small>Standby</small></span><span className="benchmark-divider" /><span><strong>Simli &amp; Hedra</strong><small>Pending</small></span></div>
+        <div className="benchmark-status-bar" aria-label="Status benchmark avatar"><span className="benchmark-count">3/4</span><span><strong>Simli</strong><small>Realistic Male · sedang dievaluasi</small></span><span className="benchmark-divider" /><span><strong>Runtime lokal</strong><small>{activeProvider ? providerNames[activeProvider] : "Provider belum dipilih"}</small></span><span className="benchmark-divider" /><span><strong>Hedra</strong><small>Pending</small></span></div>
         <div className="hero-bottom-line"><span>01 — 04</span><span>Jelajah tanpa terburu-buru</span><span>BALI, INDONESIA</span></div>
       </section>
 
@@ -190,6 +206,7 @@ export default function Home() {
       {launchError ? <div className="launch-error" role="alert">{launchError}</div> : null}
       {avatarOpen && avatarProvider === "anam" && micRequest ? <EasyRentAvatarWidget initialMicRequest={micRequest} onClose={closeAssistant} /> : null}
       {avatarOpen && avatarProvider === "bithuman" ? <EasyRentBitHumanWidget onClose={closeAssistant} /> : null}
+      {avatarOpen && avatarProvider === "simli" && micRequest ? <EasyRentSimliWidget initialMicRequest={micRequest} onClose={closeAssistant} /> : null}
     </main>
   );
 }

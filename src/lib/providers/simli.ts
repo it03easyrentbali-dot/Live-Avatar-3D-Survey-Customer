@@ -2,7 +2,7 @@ const SIMLI_API = "https://api.simli.ai";
 
 export async function createSimliSession() {
   const apiKey = process.env.SIMLI_API_KEY?.trim();
-  const faceId = process.env.SIMLI_FACE_ID?.trim();
+  const faceId = process.env.SIMLI_FACE_ID?.trim() || process.env.FACE_ID_SIMLI?.trim();
   if (!apiKey || !faceId) {
     return Response.json({
       code: "PROVIDER_CONFIG_MISSING",

@@ -12,7 +12,7 @@ Sandbox ini membandingkan empat kandidat avatar suara dalam satu aplikasi lokal.
 |---|---|---|---|---|
 | 1 | Anam AI | Realistis, perempuan | Done / standby | SDK resmi dipertahankan. Aktifkan melalui guard untuk melanjutkan uji browser. |
 | 2 | bitHuman — Kadek, Expression 2 | Kartun 3D, cowok | Done — standby | Embed token resmi dan widget lokal. Transcript dan status mic lintas-origin tidak tersedia di parent. Live browser acceptance belum stabil. |
-| 3 | Simli — Realistic Male | Realistis, cowok | Active — 3/4; live acceptance blocked | Official `simli-client` renderer dan server Compose token/ICE adapter tersedia. Simli menerima audio untuk lip-sync, tetapi belum ada STT/LLM/TTS conversational backend. Kredensial Simli tidak ada di env lokal untuk sesi live. |
+| 3 | Simli — Realistic Male (Lukas) | Realistis, cowok | Active — 3/4; session API pass, browser render blocked | Official `simli-client` renderer dan server Compose token/ICE adapter tersedia. `FACE_ID_SIMLI` diterima sebagai alias. Simli menerima audio untuk lip-sync, tetapi belum ada STT/LLM/TTS conversational backend. |
 | 4 | Hedra | Kartun 3D, cewek | Pending — 4/4 | Belum ada adapter atau kredensial yang disiapkan. |
 
 LemonSlice tidak dipilih karena akses uji API gratis tidak tersedia untuk eksperimen ini dan penggunaan berbayar perlu dinilai terpisah. D-ID dilewati karena pendekatan animasi generasi lama kurang sesuai untuk benchmark percakapan live duplex.
@@ -70,19 +70,18 @@ Harga vendor perlu diverifikasi saat kandidat dijalankan; nilai estimasi lama ti
 ### PASS
 
 - `simli-client@3.2.0` terpasang dan deklarasi export/method/event resmi dibaca dari `node_modules/simli-client/dist/index.d.ts`, `client.d.ts`, dan `events.d.ts` sebelum integrasi.
-- Sumber mengimplementasikan guard `ACTIVE_AVATAR_PROVIDER=simli` + `PROVIDER_SIMLI_ENABLED=true` + `SIMLI_API_KEY` + `SIMLI_FACE_ID`, server-side Compose token/ICE, UI renderer modular, mute track, dan cleanup `stop()`/media tracks saat tutup/unmount.
+- Sumber mengimplementasikan guard `ACTIVE_AVATAR_PROVIDER=simli` + `PROVIDER_SIMLI_ENABLED=true` + `SIMLI_API_KEY` + face ID, server-side Compose token/ICE, UI renderer modular, mute track, dan cleanup `stop()`/media tracks saat tutup/unmount. `SIMLI_FACE_ID` adalah nama canonical; `FACE_ID_SIMLI` didukung sebagai alias untuk env lokal yang sudah ada.
 - Scope tetap local-only; API key hanya dipakai server route. Browser menerima session token ephemeral dan konfigurasi ICE yang diperlukan untuk WebRTC.
 - `bun run lint`, `bun x tsc --noEmit`, dan `bun run build` berhasil pada source progres 3/4.
-- Smoke lokal: `GET /` HTTP 200; halaman customer desktop tampil pada browser; `GET /api/avatar/providers` HTTP 200 dengan empat kandidat, Simli aktif, dan tanpa field secret; `POST /api/avatar/session` HTTP 400 `PROVIDER_CONFIG_MISSING` karena konfigurasi Simli tidak ada.
-- CTA dengan provider `ready=false` menampilkan pesan konfigurasi tanpa meminta izin mic dan tanpa mengirim request sesi. Browser QA ditutup dan dev server yang dibuat untuk uji dihentikan.
+- Live smoke terbaru: `GET /` HTTP 200; `GET /api/avatar/providers` HTTP 200 dengan empat kandidat dan Simli `enabled=true`, `ready=true`; `POST /api/avatar/session` HTTP 200 dengan session token dan empat ICE servers. Token/ICE credential tidak dicatat.
 
 ### BLOCKED / NOT TESTED
 
-- Pemeriksaan nama variabel lokal menunjukkan `SIMLI_API_KEY` dan `SIMLI_FACE_ID` tidak tersedia. Nilai rahasia tidak dibaca atau dicatat. Karena itu `POST /api/avatar/session` untuk Simli belum dapat membuat sesi vendor, dan avatar/iframe/frame pertama belum dirender pada sesi nyata.
-- Izin mikrofon, kualitas visual, lip-sync, stabilitas stream, click-to-first-frame, serta audio interaction belum diuji pada perangkat/browser dengan sesi Simli. Tidak ada skor kualitas atau angka latensi yang diklaim.
+- Browser QA membuka panel Simli tetapi `getUserMedia` ditolak dengan `Permission denied`. Karena audio track tidak tersedia, sesi WebRTC/avatar tidak dimulai dan frame pertama tidak tampil.
+- Kualitas visual, lip-sync, stabilitas stream, click-to-first-frame, dan audio interaction belum diuji. Tidak ada skor kualitas atau angka latensi yang diklaim.
 - Integrasi saat ini hanya meneruskan audio mikrofon untuk lip-sync avatar. STT, LLM, dan TTS percakapan dua arah belum terhubung; pertanyaan pelanggan, jawaban AI, transcript, dan barge-in **NOT TESTED / belum didukung oleh integrasi ini**.
-- Runtime WebRTC tidak diuji: selain sesi vendor terblokir oleh kredensial, browser QA terisolasi menonaktifkan `RTCPeerConnection` ketika allowlist domain aktif. SDK import ditunda agar kondisi harness tersebut tidak merusak homepage.
+- Runtime WebRTC belum terverifikasi karena browser QA terakhir menolak izin microphone. Pada QA awal, allowlist browser juga menonaktifkan `RTCPeerConnection`; SDK import sudah dibuat lazy agar batasan harness itu tidak merusak homepage.
 
 ### FAIL
 
-- Belum ada verifikasi yang gagal pada layanan Simli karena kredensial tidak tersedia dan sesi external tidak dimulai. Status FAIL tidak digunakan untuk hal yang belum sempat diuji.
+- Tidak ada kegagalan pada request token/ICE; kedua endpoint berhasil. Penolakan permission browser dicatat sebagai BLOCKED, bukan FAIL pada layanan Simli.

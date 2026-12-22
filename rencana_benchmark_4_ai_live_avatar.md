@@ -56,3 +56,11 @@ Untuk bitHuman, transcript/status suara di parent tidak tersedia; catatan QA har
 | Total | _/30 | _/30 | _/30 | _/30 |
 
 Harga vendor perlu diverifikasi saat kandidat dijalankan; nilai estimasi lama tidak dipakai sebagai fakta benchmark. Semua kandidat tetap dipisahkan melalui registry/adapter agar penambahan provider tidak menghapus konfigurasi sebelumnya.
+
+## Hasil uji lokal bitHuman (2026-12-22)
+
+- Halaman sandbox terbuka dengan HTTP 200 pada `http://127.0.0.1:3002`.
+- Satu `POST /api/avatar/session` berhasil mengembalikan HTTP 200 dan payload sesi valid. Nilai token/SID tidak dicatat dan embed tidak dibuka pada request ini.
+- Pada percobaan browser sesudahnya, request sesi timeout dan UI menampilkan error koneksi. Iframe Kadek tidak termuat; izin mikrofon tidak diminta dan percakapan suara, lip-sync, interupsi maupun cleanup koneksi live belum dapat dinilai.
+- Panel ditutup, browser QA ditutup, dan dev server yang dimulai untuk tes dihentikan. Port 3000 sedang occupied namun tidak dapat dijangkau dari proses ini, jadi smoke memakai port 3002.
+- Kesimpulan: token API pernah berhasil, tetapi sesi avatar suara live belum terverifikasi karena akses ke endpoint provider tidak stabil dari host uji.

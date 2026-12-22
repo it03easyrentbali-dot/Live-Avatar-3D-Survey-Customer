@@ -73,6 +73,10 @@ Edit `src/data/easyrent-knowledge.ts` to update vehicle classes, placeholder dai
 - [ ] Run `bun run lint`, `bunx tsc --noEmit`, and `bun run build`.
 - [ ] Smoke-test `/`, `GET /api/avatar/providers`, the active bitHuman session route, and the disabled Anam 403 guard locally.
 
+### Latest local bitHuman check (2026-12-22)
+
+The page returned HTTP 200 and one server-side bitHuman token request returned HTTP 200 with a valid response shape. A later browser-triggered token request timed out, so the Kadek iframe, microphone, and voice conversation were not verified. No token or SID was recorded. The temporary dev server and browser QA session were stopped after the check.
+
 ## Local-only boundary
 
 This project has no external database and has no deployment configuration. It is intended for local development and team review only.

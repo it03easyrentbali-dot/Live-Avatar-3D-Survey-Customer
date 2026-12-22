@@ -3,6 +3,8 @@ node_modules/
 .env.local
 .env.*.local
 .next/
+.impeccable/
+.planning/
 dist/
 .turbo/
 *.log

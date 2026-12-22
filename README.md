@@ -1,13 +1,15 @@
-# Easy Rent Bali AI Avatar MVP
+# Easy Rent Bali AI Avatar Benchmark
 
-Standalone local demo of a realistic, full-duplex Easy Rent Bali voice assistant using the official `@anam-ai/js-sdk`.
+Standalone local benchmark for Easy Rent Bali voice avatars. Candidate 1 (Anam AI) remains available as standby; candidate 2 is bitHuman Kadek (Expression 2).
 
 ## Architecture
 
-- Next.js App Router serves the customer simulation and the session-token Route Handler on the same local origin.
+- Next.js App Router serves the customer simulation and provider Route Handlers on the same local origin.
 - Development and production builds use Next.js Webpack mode because Turbopack's worker port is blocked in the current host sandbox.
-- The browser requests microphone permission from the customer click, obtains a short-lived Anam session token from `/api/anam/session-token`, and starts the WebRTC stream through the Anam SDK.
-- `ANAM_API_KEY` is read only by the server Route Handler. It is never returned to the browser; only Anam's ephemeral session token is returned.
+- `GET /api/avatar/providers` exposes four public provider statuses without credentials. `POST /api/avatar/session` applies the active-provider and enabled-provider guard before routing.
+- Anam retains its official `@anam-ai/js-sdk` adapter and legacy token route. Its API key is server-only.
+- bitHuman uses the documented server-side embed-token API and embeds Kadek's official cross-origin iframe. `BITHUMAN_API_KEY` is server-only; only a short-lived embed token is returned to the browser.
+- bitHuman's cross-origin embed does not expose live transcript, speaking/listening events or parent-controlled mute. The widget explains these limits and removes the iframe on close/unmount.
 - The server builds the assistant system prompt from the local rental knowledge module. All displayed prices and example policies are development placeholders.
 
 ## Project structure
@@ -15,27 +17,33 @@ Standalone local demo of a realistic, full-duplex Easy Rent Bali voice assistant
 ```text
 src/
   app/
-    api/anam/session-token/route.ts  Server-side token exchange
+    api/avatar/providers/route.ts    Public benchmark status, no secrets
+    api/avatar/session/route.ts      Guarded active-provider routing
+    api/anam/session-token/route.ts  Backward-compatible guarded Anam route
     globals.css                     Responsive customer and avatar UI
     layout.tsx                      Document metadata and root styles
     page.tsx                         Easy Rent Bali customer simulation
   components/avatar/
-    EasyRentAvatarWidget.tsx         Anam WebRTC, transcript, controls, cleanup
+    EasyRentAvatarWidget.tsx         Anam SDK stream, transcript, controls, cleanup
+    EasyRentBitHumanWidget.tsx       bitHuman embed, session cleanup and UI
   data/
     easyrent-knowledge.ts            Editable development prices and rental SOP
   lib/
     anam-prompt.ts                   Indonesian-first prompt with English switching
+    providers/                       Registry, guards, and provider adapters
 ```
 
 ## Local setup
 
 1. Install Bun 1.4 or later.
-2. Copy `.env.example` to `.env.local`.
-3. Set the values from your Anam account:
+2. Copy `.env.example` to `.env.local` and configure bitHuman:
 
    ```env
-   ANAM_API_KEY=your_server_side_api_key
-   ANAM_PERSONA_ID=your_published_persona_id
+   ACTIVE_AVATAR_PROVIDER=bithuman
+   PROVIDER_BITHUMAN_ENABLED=true
+   BITHUMAN_AGENT_CODE=A83MTM8837
+   BITHUMAN_API_ENDPOINT=https://api.bithuman.ai/v1/agent/A83MTM8837
+   BITHUMAN_API_KEY=your_server_side_secret
    ```
 
 4. Install dependencies and start the local app:
@@ -45,9 +53,9 @@ src/
    bun run dev
    ```
 
-5. Open <http://localhost:3000> and select **Bicara dengan Asisten Easy Rent**. Grant microphone permission when the browser asks.
+5. Open <http://localhost:3000> and select **Bicara dengan Asisten Easy Rent**. Grant microphone access in the bitHuman embed when prompted.
 
-If credentials are missing, the session-token endpoint returns a friendly HTTP 400 JSON response. Restart `bun run dev` after changing `.env.local`.
+To activate Anam instead, set `ACTIVE_AVATAR_PROVIDER=anam`, `PROVIDER_ANAM_ENABLED=true`, and populate `ANAM_API_KEY` plus `ANAM_PERSONA_ID`. Only one provider is routed per new session. Disabled providers return HTTP 403 `PROVIDER_DISABLED`. Restart `bun run dev` after changing `.env.local`.
 
 ## Rental knowledge
 
@@ -55,14 +63,15 @@ Edit `src/data/easyrent-knowledge.ts` to update vehicle classes, placeholder dai
 
 ## Review checklist
 
-- [ ] `.env.local` contains a valid API key and published persona ID and is not staged.
+- [ ] `.env.local` contains only the private provider credentials needed for the selected candidate and is not staged.
 - [ ] The page works at desktop and tablet widths; the floating assistant opens the same widget as the main CTA.
 - [ ] Microphone permission prompt begins from the customer's click; denial is explained and can be retried.
-- [ ] A valid Anam session displays the realistic avatar, speaks the one-time greeting, supports full-duplex conversation, and updates the live transcript.
-- [ ] Mute/unmute, close, Escape, page unload, and component unmount release the session and microphone tracks.
+- [ ] The selected bitHuman session displays Kadek and supports voice conversation in the embed; verify the provider's internal mute controls.
+- [ ] Closing the bitHuman panel, pressing Escape, navigating away, and unmounting remove the iframe. Parent transcript and provider speaking state are unavailable across the iframe boundary.
+- [ ] Anam standby retains its SDK transcript, mute/unmute, greeting, and cleanup behavior when explicitly enabled.
 - [ ] Confirm every development placeholder in `src/data/easyrent-knowledge.ts` with Easy Rent before presenting rates as real.
 - [ ] Run `bun run lint`, `bunx tsc --noEmit`, and `bun run build`.
-- [ ] Smoke-test `/` and POST `/api/anam/session-token` locally without `.env.local`.
+- [ ] Smoke-test `/`, `GET /api/avatar/providers`, the active bitHuman session route, and the disabled Anam 403 guard locally.
 
 ## Local-only boundary
 

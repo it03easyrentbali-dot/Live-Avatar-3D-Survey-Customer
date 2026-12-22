@@ -1,8 +1,15 @@
-import { buildAnamSystemPrompt } from "@/lib/anam-prompt";
+import { createAnamSessionToken } from "@/lib/providers/anam";
+import { getActiveAvatarProvider, isProviderEnabled } from "@/lib/providers/registry";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(): Promise<Response> {
+  if (getActiveAvatarProvider() !== "anam" || !isProviderEnabled("anam")) {
+    return Response.json(
+      { code: "PROVIDER_DISABLED", error: "Anam AI sedang nonaktif. Pilih provider anam dan set PROVIDER_ANAM_ENABLED=true untuk mengaktifkannya." },
+      { status: 403 },
+    );
+  }
   const apiKey = process.env.ANAM_API_KEY?.trim();
   const personaId = process.env.ANAM_PERSONA_ID?.trim();
   const missing = [
@@ -20,55 +27,7 @@ export async function POST(): Promise<Response> {
   }
 
   try {
-    const upstream = await fetch("https://api.anam.ai/v1/auth/session-token", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        personaConfig: {
-          personaId,
-          systemPrompt: buildAnamSystemPrompt(),
-        },
-      }),
-      cache: "no-store",
-    });
-    const responseText = await upstream.text();
-    let payload: unknown;
-    try {
-      payload = responseText ? JSON.parse(responseText) : {};
-    } catch {
-      payload = {};
-    }
-
-    if (!upstream.ok) {
-      const detail =
-        payload && typeof payload === "object" && "message" in payload && typeof payload.message === "string"
-          ? payload.message
-          : payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
-            ? payload.error
-            : `Anam menolak permintaan (HTTP ${upstream.status}).`;
-      return Response.json(
-        { error: `Sesi avatar belum dapat dibuat. ${detail}` },
-        { status: 502 },
-      );
-    }
-
-    if (
-      !payload ||
-      typeof payload !== "object" ||
-      !("sessionToken" in payload) ||
-      typeof payload.sessionToken !== "string" ||
-      payload.sessionToken.length === 0
-    ) {
-      return Response.json(
-        { error: "Anam mengirim respons yang tidak berisi session token. Coba lagi sebentar lagi." },
-        { status: 502 },
-      );
-    }
-
-    return Response.json({ sessionToken: payload.sessionToken });
+    return await createAnamSessionToken();
   } catch {
     return Response.json(
       { error: "Tidak dapat menghubungi layanan Anam saat ini. Periksa koneksi internet lalu coba lagi." },

@@ -1,0 +1,22 @@
+export type AvatarProviderId = "anam" | "bithuman" | "simli" | "hedra";
+export type AvatarBenchmarkState = "done" | "active" | "pending";
+
+export type AvatarProviderSummary = {
+  id: AvatarProviderId;
+  name: string;
+  description: string;
+  state: AvatarBenchmarkState;
+  enabled: boolean;
+  ready: boolean;
+};
+
+export type AvatarProvidersResponse = {
+  activeProvider: AvatarProviderId | null;
+  progress: "2/4";
+  providers: AvatarProviderSummary[];
+};
+
+export type AvatarSessionResponse = {
+  provider: AvatarProviderId;
+  session: Record<string, unknown>;
+};

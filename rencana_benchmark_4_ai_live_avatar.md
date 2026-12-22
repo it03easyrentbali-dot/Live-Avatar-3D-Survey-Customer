@@ -1,71 +1,58 @@
-# Benchmark & Evaluasi 4 AI Live Voice Avatar (2 Realistis vs 2 Kartun 3D)
+# Benchmark 4 AI Live Avatar — Easy Rent Bali
 
-## 1. Konteks & Tujuan (Untuk Review Head of IT)
-Dokumen ini merupakan konteks tambahan dan panduan evaluasi **R&D / Proof of Concept (PoC)** fitur **AI Duplex Voice Agent Avatar** untuk asisten pelanggan & survei interaktif Easy Rent Bali.
+## Tujuan dan batas
 
-* **Lingkungan Uji:** Aplikasi web **standalone sandbox** (`Live-Avatar-3D-Survey-Customer` di `localhost:3000`), **terpisah 100% dari sistem produksi/website utama** agar eksperimen aman dan tidak memengaruhi operasional bisnis.
-* **Tujuan:** Membandingkan **4 platform AI Live Avatar** secara *apple-to-apple* (2 gaya **Manusia Realistis** dan 2 gaya **Kartun 3D/Disney**) sebelum mengambil keputusan arsitektur dan vendor untuk fase integrasi.
-* **Status Saat Ini:** Kandidat #1 (**Anam AI — Realistis**) sudah diintegrasikan dalam sandbox Next.js. Custom LLM `EasyRent Luna` berhasil melewati tes koneksi bawaan Anam Lab dan endpoint lokal berhasil memperoleh session token. Tes browser untuk audio/WebRTC, sapaan, transcript, dan interupsi masih menunggu verifikasi mikrofon di browser pengguna; empat kandidat belum dibandingkan.
+Sandbox ini membandingkan empat kandidat avatar suara dalam satu aplikasi lokal. Semua kandidat memakai skenario rental Easy Rent yang sama. Ini eksperimen development lokal, tidak terhubung ke database atau website produksi, dan tidak di-deploy.
 
----
+**Progres implementasi: 2/4.** Anam AI telah terintegrasi sebagai kandidat standby; bitHuman Kadek / Expression 2 menjadi kandidat aktif. Simli dan Hedra masih pending. Koneksi model custom `EasyRent Luna` di Anam Lab dan token route Anam pernah berhasil; uji audio/WebRTC penuh di browser tetap perlu dilakukan manual.
 
-## 2. Daftar 4 Kandidat Perbandingan (2 Realistis + 2 Kartun 3D)
+## Matriks kandidat
 
-Pemilihan 3 kandidat sisa dirancang untuk membandingkan **kualitas visual, ekspresi, latensi, dan efisiensi biaya per menit** terhadap baseline Anam AI (tanpa menggunakan avatar WebGL kartun tekstur rendah seperti `TalkingHead`).
+| # | Kandidat | Visual | Status | Catatan |
+|---|---|---|---|---|
+| 1 | Anam AI | Realistis, perempuan | Done / standby | SDK resmi dipertahankan. Aktifkan melalui guard untuk melanjutkan uji browser. |
+| 2 | bitHuman — Kadek, Expression 2 | Kartun 3D, cowok | Active — 2/4 | Embed token resmi dan widget lokal. Transcript dan status mic lintas-origin tidak tersedia di parent. |
+| 3 | Simli | Realistis, cowok | Pending — 3/4 | Belum ada adapter atau kredensial yang disiapkan. |
+| 4 | Hedra | Kartun 3D, cewek | Pending — 4/4 | Belum ada adapter atau kredensial yang disiapkan. |
 
-| No | Platform | Kategori Visual | Status | Alasan Dipilih untuk Benchmark | Estimasi Biaya / Free Tier |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **1** | **Anam AI** (`anam_lab`) | **Realistis #1** (Host + Pantai Bali) | **Terintegrasi; tes audio/WebRTC aplikasi menunggu** | Baseline realistis; tes koneksi Custom LLM (`EasyRent Luna`) di Anam Lab sukses. SDK web dan endpoint token telah diintegrasikan di sandbox. | Verifikasi harga dan kuota langsung ke vendor sebelum evaluasi |
-| **2** | **Simli** | **Realistis #2** (Host + Pantai Bali) | **To-Do** | Pembanding realistis versi **ultra-hemat** (~10x lebih murah dari Anam di skala besar) dengan streaming WebRTC cepat (via LiveKit/API). | Free 50 min/bln; ~$0.01/min (volume) |
-| **3** | **LemonSlice** | **Kartun 3D #1** (Gaya Disney/Pixar, Latar Putih) | **To-Do** | Spesialis animasi karakter non-fotorealistis/kartun dari 1 gambar dengan ekspresi wajah & gestur paling hidup. | Mulai $8/bln; ~$0.16/min |
-| **4** | **Ojin** | **Kartun 3D #2** (Gaya 3D Stylized, Latar Putih) | **To-Do** | Pembanding kartun yang menjaga gaya seni (*art-style*) gambar sumber secara presisi tanpa proses *3D rigging* manual. | Usage-based / Custom |
+LemonSlice tidak dipilih karena akses uji API gratis tidak tersedia untuk eksperimen ini dan penggunaan berbayar perlu dinilai terpisah. D-ID dilewati karena pendekatan animasi generasi lama kurang sesuai untuk benchmark percakapan live duplex.
 
-*(Catatan: Untuk menjaga perbandingan tetap adil, kedua kandidat **Realistis** menggunakan foto referensi host pantai yang sama, dan kedua kandidat **Kartun 3D** menggunakan 1 gambar render karakter 3D gaya Disney/Pixar berlatar putih yang sama.)*
+## Integrasi bitHuman yang diverifikasi
 
----
+Dokumentasi resmi bitHuman mendeskripsikan `POST https://api.bithuman.ai/v1/embed-tokens/request`, dengan header `api-secret` dan body `agent_id`, `fingerprint`, serta model opsional `expression-2`. Respons token dan SID dipakai di embed resmi `https://www.bithuman.ai/embed/{agent-code}?token=...`.
 
-## 3. Rencana Arsitektur Web Testing (Sandbox Multi-Provider)
-Bagian ini adalah rencana fase berikutnya; aplikasi saat ini baru mengimplementasikan kandidat Anam. Agar Head of IT dan tim dapat melakukan review dengan cepat dalam satu halaman web lokal:
-1. **Satu Knowledge Base & Prompt:** Keempat avatar menggunakan data harga sewa dan SOP Easy Rent yang sama (`src/data/easyrent-knowledge.ts`) agar yang dibandingkan murni performa avatar & voice-nya.
-2. **Mode Switcher / Tab di UI:** Menyediakan 4 tab/pilihan di halaman demo `localhost:3000`:
-   * `[1] Anam AI (Realistis — Done)`
-   * `[2] Simli (Realistis)`
-   * `[3] LemonSlice (Kartun 3D)`
-   * `[4] Ojin (Kartun 3D)`
-3. **Isolasi Adapter:** Masing-masing provider dipisah dalam komponen/route API tersendiri (`src/app/api/<provider>/...`) sehingga mudah dicopot atau dipilih satu pemenang saat masuk tahap produksi.
+Endpoint `https://api.bithuman.ai/v1/agent/{code}` adalah endpoint konfigurasi agent, bukan pembuat sesi. Route tersebut sengaja tidak dipanggil oleh aplikasi karena POST dapat mengubah konfigurasi Kadek. `BITHUMAN_API_KEY` hanya dibaca route server.
 
-### Prinsip Provider Switching Non-Destruktif
-* Pertahankan adapter Anam, persona, dan konfigurasi LLM saat kandidat baru ditambahkan.
-* Pilihan provider hanya mengarahkan sesi baru ke adapter terkait; jangan menghapus atau menimpa konfigurasi provider lain.
-* Gunakan knowledge base dan skenario uji yang sama untuk setiap kandidat.
-* Jangan melakukan deployment, migrasi data, atau perubahan pada website/layanan produksi dalam fase benchmark lokal.
+Embed berjalan pada origin bitHuman. Tanpa dukungan integrasi tambahan dari provider, halaman induk tidak dapat membaca transcript atau mendeteksi status listening/speaking dan tidak dapat mengubah mute state embed. Tombol pertanyaan menyalin teks agar pengguna dapat mengucapkan atau menempelkannya di embed. Menutup/unmount menghapus iframe untuk mengakhiri koneksi browser.
 
----
+## Guard dan routing
 
-## 4. Skenario Uji Standar (Standardized QA Script)
-Angka biaya pada tabel kandidat merupakan estimasi awal dan harus diverifikasi dari halaman harga resmi sebelum scorecard dipakai untuk keputusan vendor.
-Setiap kandidat diuji dengan 4 langkah identik berikut (durasi ~1–2 menit per sesi agar hemat kuota):
-1. **Sapaan Pembuka:** Klik mulai sesi $\rightarrow$ ukur waktu sampai video muncul dan avatar menyapa *"Hey selamat datang, apakah ada yang bisa dibantu?"*.
-2. **Tanya Harga:** Ucapkan *"Berapa harga sewa Avanza lepas kunci?"* $\rightarrow$ cek akurasi lip-sync Bahasa Indonesia dan jeda respons.
-3. **Tanya Alur Sewa:** Ucapkan *"Syarat sewa lepas kunci apa saja?"* $\rightarrow$ cek kewajaran ekspresi wajah saat menjelaskan daftar syarat.
-4. **Tes Interupsi (Barge-In):** Potong pembicaraan avatar di tengah kalimat dengan *"Bisa antar ke Bandara Ngurah Rai?"* $\rightarrow$ cek apakah avatar berhenti bicara dengan natural.
+- `ACTIVE_AVATAR_PROVIDER` memilih satu provider untuk sesi baru.
+- `PROVIDER_<NAME>_ENABLED=true` dan kredensial terisi diwajibkan bersamaan.
+- `GET /api/avatar/providers` hanya mengembalikan metadata/status publik, tanpa secret.
+- `POST /api/avatar/session` menerapkan guard lalu merutekan ke adapter aktif.
+- `POST /api/anam/session-token` tetap ada, tetapi membalas `403 PROVIDER_DISABLED` ketika Anam tidak aktif tanpa memanggil API Anam.
 
----
+## Skenario QA seragam
 
-## 5. Matriks Penilaian (Scorecard Review Head of IT)
-*Skala 1 (Kurang) – 5 (Sangat Baik). Diisi setelah seluruh 4 kandidat selesai diuji.*
+1. Ukur waktu klik sampai avatar tampil dan sapaan pertama selesai.
+2. Tanyakan harga Avanza lepas kunci; cek akurasi dan bahasa.
+3. Tanyakan syarat rental; cek alur dan ketepatan jawaban terhadap knowledge base.
+4. Interupsi dengan pertanyaan antar ke Bandara Ngurah Rai; catat perilaku barge-in.
+5. Catat waktu respons, kualitas visual/lip-sync, kegagalan, serta biaya aktual dari sumber resmi.
 
-| Kriteria Evaluasi | Anam AI (Realistis) | Simli (Realistis) | LemonSlice (Kartun) | Ojin (Kartun) |
-| :--- | :---: | :---: | :---: | :---: |
-| **Kualitas Visual & Anti *Uncanny Valley*** | _/5 | _/5 | _/5 | _/5 |
-| **Akurasi Lip-Sync (Bahasa Indonesia)** | _/5 | _/5 | _/5 | _/5 |
-| **Kecepatan Respons / Latensi** | _/5 | _/5 | _/5 | _/5 |
-| **Kemampuan Interupsi (Full-Duplex)** | _/5 | _/5 | _/5 | _/5 |
-| **Efisiensi Biaya Operasional (/menit)** | _/5 | _/5 | _/5 | _/5 |
-| **Kemudahan Integrasi ke Stack Easy Rent** | _/5 | _/5 | _/5 | _/5 |
-| **Total Skor** | **/30** | **/30** | **/30** | **/30** |
+Untuk bitHuman, transcript/status suara di parent tidak tersedia; catatan QA harus dilakukan manual dari embed. Jangan menganggap status embed `load` membuktikan koneksi mic sukses.
 
-### Rekomendasi Keputusan Akhir (Diisi Setelah Testing)
-* **Pemenang Kategori Realistis:** `...`
-* **Pemenang Kategori Kartun 3D:** `...`
-* **Keputusan Final untuk Fase Integrasi Web Utama:** `...`
+## Scorecard
+
+| Kriteria (skala 1–5) | Anam | bitHuman | Simli | Hedra |
+|---|---:|---:|---:|---:|
+| Kualitas visual | _/5 | _/5 | _/5 | _/5 |
+| Lip-sync Bahasa Indonesia | _/5 | _/5 | _/5 | _/5 |
+| Latensi | _/5 | _/5 | _/5 | _/5 |
+| Interupsi / duplex | _/5 | _/5 | _/5 | _/5 |
+| Biaya aktual | _/5 | _/5 | _/5 | _/5 |
+| Kemudahan integrasi | _/5 | _/5 | _/5 | _/5 |
+| Total | _/30 | _/30 | _/30 | _/30 |
+
+Harga vendor perlu diverifikasi saat kandidat dijalankan; nilai estimasi lama tidak dipakai sebagai fakta benchmark. Semua kandidat tetap dipisahkan melalui registry/adapter agar penambahan provider tidak menghapus konfigurasi sebelumnya.

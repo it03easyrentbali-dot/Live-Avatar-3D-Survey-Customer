@@ -27,7 +27,7 @@ export const providerDefinitions: ProviderDefinition[] = [
     id: "simli",
     name: "Simli — Realistic Male",
     description: "Realistis cowok · Kandidat 3/4",
-    state: "active",
+    state: "done",
     envEnabled: "PROVIDER_SIMLI_ENABLED",
     credentials: ["SIMLI_API_KEY", "SIMLI_FACE_ID"],
     credentialAliases: { SIMLI_FACE_ID: ["FACE_ID_SIMLI"] },
@@ -36,7 +36,7 @@ export const providerDefinitions: ProviderDefinition[] = [
     id: "hedra",
     name: "Hedra",
     description: "Kartun 3D cewek · Kandidat 4/4",
-    state: "pending",
+    state: "active",
     envEnabled: "PROVIDER_HEDRA_ENABLED",
     credentials: ["HEDRA_API_KEY"],
   },
@@ -73,7 +73,7 @@ export function getProviderSummaries() {
   const activeProvider = getActiveAvatarProvider();
   return {
     activeProvider,
-    progress: "3/4" as const,
+    progress: "4/4" as const,
     providers: providerDefinitions.map((provider) => ({
       id: provider.id,
       name: provider.name,

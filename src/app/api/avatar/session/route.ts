@@ -1,3 +1,4 @@
+import { createHedraSession } from "@/lib/providers/hedra";
 import { createAnamSessionToken } from "@/lib/providers/anam";
 import { createBitHumanSession } from "@/lib/providers/bithuman";
 import { createSimliSession } from "@/lib/providers/simli";
@@ -15,7 +16,8 @@ export async function POST(request: Request): Promise<Response> {
       ? ["ANAM_API_KEY", "ANAM_PERSONA_ID"]
       : provider === "bithuman"
         ? ["BITHUMAN_API_KEY", "BITHUMAN_AGENT_CODE"]
-        : ["SIMLI_API_KEY", "SIMLI_FACE_ID"];
+        : provider === "hedra" ? ["HEDRA_API_KEY"]
+        : process.env.SIMLI_SESSION_MODE === "studio" ? ["SIMLI_API_KEY", "SIMLI_AGENT_ID"] : ["SIMLI_API_KEY", "SIMLI_FACE_ID"];
     const missing = names.filter((name) => {
       if (name === "SIMLI_FACE_ID" && process.env.FACE_ID_SIMLI?.trim()) return false;
       return !process.env[name]?.trim();
@@ -32,5 +34,5 @@ export async function POST(request: Request): Promise<Response> {
     return createBitHumanSession(fingerprint);
   }
   if (provider === "simli") return createSimliSession();
-  return Response.json({ code: "PROVIDER_PENDING", error: "Provider ini belum tersedia untuk sesi benchmark." }, { status: 501 });
+  return createHedraSession();
 }

@@ -134,3 +134,11 @@ For a separate generated-video test, create a Hedra v3 key in its console and st
 The feature branch starts from updated main and carries the later Simli Studio voice fixes that were not included in the initial merged Simli PR. Existing provider credentials and active Simli setup are retained.
 
 Hedra assessment QA: lint, typecheck and build passed; provider status HTTP 200 reported four candidates and Simli still selected; assessment HTTP 200 reported missing key and generation untested; disabled Anam HTTP 403. Hedra route checks returned 403 disabled, 400 naming HEDRA_API_KEY when missing, and 501 for unsupported live capability with a synthetic configuration (no vendor call). Browser opened and closed the assessment panel, displayed the blocker/setup instructions and created zero media elements. QA browser closed.
+
+### Ayu image/audio trial (2026-12-23)
+
+The user supplied Ayu's cartoon reference and a 7.42-second mono MP3 (24 kHz). Local reference files are under `public/benchmark/hedra/`; the assessment panel displays the static image and a manually controlled audio player. These are input assets, not generated video. Both inputs were uploaded successfully (HTTP 201). The verified 540p, 3:4 job estimate was US$0.185715. A single submit was refused with HTTP 402 `INSUFFICIENT_BALANCE` (API balance US$0); no job was created. Generation quality and lip-sync remain untested.
+
+Fund the API wallet at https://www.hedra.com/develop/billing before requesting another submission. This task did not fund the account. Upload URLs expire; re-upload the original local files before retrying if necessary. Signed URLs, credentials, and raw provider responses remain in ignored local task state and are never committed. The localhost panel never automatically submits or retries jobs.
+
+QA preview Ayu: image loaded, MP3 duration 7.42s and browser playback state playing; billing blocker visible, zero video elements. Lint, TypeScript and build pass. Actual speaker perception/output lip-sync are not claimed. Named QA browser closed.

@@ -125,3 +125,13 @@ Mode `SIMLI_SESSION_MODE=studio` memakai agent Lukas dari Studio (agent ID dari 
 **Langkah tim:** buat key v3 lewat console Hedra, simpan HEDRA_API_KEY hanya di .env.local; siapkan gambar/audio berizin untuk uji video terpisah. Konfirmasi akses produk/API realtime dengan Hedra bila diwajibkan untuk benchmark live. Sampai ada kontrak tersebut, Hedra tidak dapat disamakan dengan agent live. Referensi auth: https://www.hedra.com/docs/pages/developer/v3/authentication .
 
 **PASS verifikasi lokal 4/4:** lint/typecheck/build; GET provider/status dan assessment HTTP 200; runtime tetap Simli; route legacy Anam 403; guard Hedra 403 nonaktif, 400 key kosong, 501 capability live dengan konfigurasi sintetis tanpa request vendor. Browser membuka panel setup/BLOCKED dan menutupnya; tidak ada media element atau job vendor yang dibuat. Browser QA ditutup.
+
+### Uji asset Ayu dengan MP3 pengguna (2026-12-23)
+
+**PASS persiapan:** gambar Ayu dan MP3 7,42 detik (mono, 24 kHz) tersedia; kedua upload Hedra HTTP 201. Estimasi API satu video 540p, 3:4 adalah US$0,185715. Preview input gambar dan MP3 disediakan di panel localhost.
+
+**BLOCKED generasi:** satu submit ditolak HTTP 402 `INSUFFICIENT_BALANCE`; saldo API saat request US$0, biaya yang diperlukan US$0,185715. Tidak ada job dibuat atau hasil video diterima. Tidak ada retry otomatis atau pengisian saldo. **NOT TESTED:** output video, lip-sync, ekspresi hasil generasi. Live duplex tetap belum terverifikasi.
+
+**Langkah berikut:** pengguna mendanai wallet API Hedra, kemudian minta ulang satu job; re-upload input bila URL sementara sudah kedaluwarsa. Pemutar lokal hanya menampilkan gambar/audio input, tidak mengklaim video generasi.
+
+QA preview Ayu: image loaded, MP3 duration 7.42s and browser playback state playing; billing blocker visible, zero video elements. Lint, TypeScript and build pass. Actual speaker perception/output lip-sync are not claimed. Named QA browser closed.

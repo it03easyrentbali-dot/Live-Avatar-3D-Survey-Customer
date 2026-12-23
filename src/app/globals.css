@@ -371,3 +371,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid #d5805f; outline-offs
 .hedra-assessment-body h3 { margin-top: 20px; }
 .hedra-assessment-body a { overflow-wrap: anywhere; text-decoration: underline; }
 .hedra-assessment-status { font-weight: 700; color: #87432b; }
+.hedra-sample { display: flex; align-items: flex-start; gap: 20px; padding: 16px; border: 1px solid #dce6db; border-radius: 6px; }
+.hedra-sample img { width: min(35%, 220px); height: auto; border-radius: 4px; }
+.hedra-sample > div { min-width: 0; flex: 1; }
+.hedra-sample audio { width: 100%; max-width: 380px; }
+@media (max-width: 600px) { .hedra-sample { flex-direction: column; } .hedra-sample img { width: 150px; } }

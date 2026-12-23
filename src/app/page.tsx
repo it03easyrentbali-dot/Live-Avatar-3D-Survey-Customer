@@ -25,12 +25,14 @@ import { EasyRentAvatarWidget } from "@/components/avatar/EasyRentAvatarWidget";
 import { EasyRentBitHumanWidget } from "@/components/avatar/EasyRentBitHumanWidget";
 import { EasyRentBeyondPresenceWidget } from "@/components/avatar/EasyRentBeyondPresenceWidget";
 import { EasyRentSimliWidget } from "@/components/avatar/EasyRentSimliWidget";
+import { EasyRentProtofaceWidget } from "@/components/avatar/EasyRentProtofaceWidget";
 import type { AvatarProviderId } from "@/lib/providers/types";
 
 const providerNames: Record<AvatarProviderId, string> = {
   anam: "Anam AI",
   bithuman: "bitHuman · Kadek",
   simli: "Simli · Realistic Male",
+  protoface: "Protoface · Cartoon Female",
   beyondpresence: "Beyond Presence",
 };
 
@@ -55,10 +57,11 @@ export default function Home() {
     void fetch("/api/avatar/providers", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Status provider belum dapat dimuat.");
-        const status = await response.json() as { activeProvider: AvatarProviderId | null; providers: Array<{ id: AvatarProviderId; ready: boolean }> };
+        const status = await response.json() as { activeProvider: AvatarProviderId | null; providers: Array<{ id: AvatarProviderId; ready: boolean; enabled: boolean }> };
         if (!cancelled) {
           setActiveProvider(status.activeProvider);
-          setActiveProviderReady(Boolean(status.activeProvider && status.providers.find((provider) => provider.id === status.activeProvider)?.ready));
+          const active = status.providers.find((provider) => provider.id === status.activeProvider);
+          setActiveProviderReady(Boolean(active?.enabled && active.ready));
         }
       })
       .catch((reason: unknown) => {
@@ -79,6 +82,10 @@ export default function Home() {
     }
     if (activeProvider === "beyondpresence" && !activeProviderReady) {
       setLaunchError("Beyond Presence perlu API_KEY_BEYOND_PRESENCE dan BEYOND_PRESENCE_AGENT_ID di .env.local. Salin agent ID dari daftar /api/avatar/beyondpresence/agents setelah key disimpan.");
+      return;
+    }
+    if (activeProvider === "protoface" && !activeProviderReady) {
+      setLaunchError("Percakapan Protoface perlu PROTOFACE_EMBED_ID dari Protoface Dashboard. API key/avatar ID saja belum cukup untuk SDK browser.");
       return;
     }
     if (!activeProviderReady) {
@@ -155,7 +162,7 @@ export default function Home() {
             <span className="route-note-arrow"><ArrowUpRight size={17} aria-hidden="true" /></span>
           </div>
         </div>
-        <div className="benchmark-status-bar" aria-label="Status benchmark avatar"><span className="benchmark-count">4/4</span><span><strong>Benchmark 4 kandidat</strong><small>Evaluasi · penerimaan live terpisah</small></span><span className="benchmark-divider" /><span><strong>Runtime lokal</strong><small>{activeProvider ? providerNames[activeProvider] : "Provider belum dipilih"}</small></span><span className="benchmark-divider" /><span><strong>Beyond Presence</strong><small>Managed Agent · sesi LiveKit</small><button className="benchmark-action-button" type="button" onClick={openAssistant}>Coba kandidat 4/4</button></span></div>
+        <div className="benchmark-status-bar" aria-label="Status benchmark avatar"><span className="benchmark-count">4/4</span><span><strong>Benchmark 4 kandidat</strong><small>Evaluasi · penerimaan live terpisah</small></span><span className="benchmark-divider" /><span><strong>Runtime lokal</strong><small>{activeProvider ? providerNames[activeProvider] : "Provider belum dipilih"}</small></span><span className="benchmark-divider" /><span><strong>Protoface</strong><small>Avatar kartun · managed embed</small><button className="benchmark-action-button" type="button" onClick={openAssistant}>Coba kandidat 4/4</button></span></div>
         <div className="hero-bottom-line"><span>01 — 04</span><span>Jelajah tanpa terburu-buru</span><span>BALI, INDONESIA</span></div>
       </section>
 
@@ -213,6 +220,7 @@ export default function Home() {
       {avatarOpen && avatarProvider === "bithuman" ? <EasyRentBitHumanWidget onClose={closeAssistant} /> : null}
       {avatarOpen && avatarProvider === "simli" ? <EasyRentSimliWidget onClose={closeAssistant} /> : null}
       {avatarOpen && avatarProvider === "beyondpresence" && micRequest ? <EasyRentBeyondPresenceWidget initialMicRequest={micRequest} onClose={closeAssistant} /> : null}
+      {avatarOpen && avatarProvider === "protoface" ? <EasyRentProtofaceWidget onClose={closeAssistant} /> : null}
     </main>
   );
 }

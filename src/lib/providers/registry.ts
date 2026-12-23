@@ -33,17 +33,16 @@ export const providerDefinitions: ProviderDefinition[] = [
     credentialAliases: { SIMLI_FACE_ID: ["FACE_ID_SIMLI"] },
   },
   {
-    id: "beyondpresence",
-    name: "Beyond Presence",
-    description: "Managed live agent · Kandidat 4/4",
+    id: "protoface",
+    name: "Protoface — Cartoon Female",
+    description: "Kartun 3D perempuan · Kandidat 4/4",
     state: "active",
-    envEnabled: "PROVIDER_BEYONDPRESENCE_ENABLED",
-    credentials: ["BEYOND_PRESENCE_API_KEY", "BEYOND_PRESENCE_AGENT_ID"],
-    credentialAliases: { BEYOND_PRESENCE_API_KEY: ["API_KEY_BEYOND_PRESENCE"] },
+    envEnabled: "PROVIDER_PROTOFACE_ENABLED",
+    credentials: ["PROTOFACE_EMBED_ID"],
   },
 ];
 
-const providerIds = new Set<AvatarProviderId>(["anam", "bithuman", "simli", "beyondpresence"]);
+const providerIds = new Set<AvatarProviderId>(providerDefinitions.map((provider) => provider.id));
 
 export function getActiveAvatarProvider(): AvatarProviderId | null {
   const provider = process.env.ACTIVE_AVATAR_PROVIDER?.trim().toLowerCase() as AvatarProviderId | undefined;
@@ -64,6 +63,18 @@ export function providerCredentialsReady(provider: AvatarProviderId): boolean {
     const names = [name, ...(definition.credentialAliases?.[name] ?? [])];
     return names.some((candidate) => process.env[candidate]?.trim());
   }));
+}
+
+export function missingProviderCredentials(provider: AvatarProviderId): string[] {
+  if (provider === "simli" && process.env.SIMLI_SESSION_MODE === "studio") {
+    return ["SIMLI_API_KEY", "SIMLI_AGENT_ID"].filter((name) => !process.env[name]?.trim());
+  }
+  const definition = providerDefinitions.find((candidate) => candidate.id === provider);
+  if (!definition) return [];
+  return definition.credentials.filter((name) => {
+    const aliases = definition.credentialAliases?.[name] ?? [];
+    return ![name, ...aliases].some((candidate) => process.env[candidate]?.trim());
+  });
 }
 
 export function canRunProvider(provider: AvatarProviderId): boolean {

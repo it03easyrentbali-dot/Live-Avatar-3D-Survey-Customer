@@ -167,6 +167,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #d5805f; outline-offs
 .avatar-video-frame { position: relative; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; background: #172924; border-radius: 4px; }
 .avatar-video-frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #172924; }
 .avatar-video-frame audio { display: none; }
+.audio-retry-button { margin-top: 8px; border: 1px solid rgba(151, 63, 46, .35); border-radius: 4px; background: #fff; color: #973f2e; padding: 7px 10px; font-size: 11px; cursor: pointer; }
 .avatar-video-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #fff; background: #1d342e; pointer-events: none; }
 .avatar-placeholder-orbit { width: 62px; height: 62px; display: grid; place-items: center; color: #e0efac; border: 1px solid rgba(226,239,183,.38); border-radius: 50%; }
 .avatar-video-placeholder p { margin: 5px 0 0; font-family: var(--serif); font-size: 21px; }

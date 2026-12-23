@@ -77,6 +77,7 @@ Harga vendor perlu diverifikasi saat kandidat dijalankan; nilai estimasi lama ti
 - Satu request browser ke route sesi tercatat berhenti pada batas upstream lama 12 detik (`HTTP 502`). Batas upstream kini 30 detik; timeout yang tetap terjadi dikembalikan sebagai `504 PROVIDER_TIMEOUT`. Uji ulang setelah insiden menghasilkan HTTP 200.
 - Browser menunjukkan frame avatar berhasil tampil pada satu sesi setelah sekitar 19,5 detik, tetapi sesi berikutnya gagal dengan `FAILED: Connection Timed Out` di `simli.start()`. Renderer kini memakai transport LiveKit resmi (tanpa pengambilan ICE P2P); level log SDK diturunkan agar error tidak menampilkan token/ID sesi di overlay Next.js. Waktu frame dan stabilitas perlu diuji ulang.
 - Setelah frame tampil, browser masih melaporkan `Invalid State, WS Connection 2/3`. Source SDK menunjukkan callback `AudioWorklet` mengirim audio ke signaling WebSocket tanpa guard `readyState`; guard adapter kini membuang chunk setelah socket tidak lagi `OPEN`. Lint dan TypeScript lolos; QA browser untuk siklus sesi setelah guard masih pending.
+- Laporan terbaru: avatar melakukan lip-sync tetapi audio suara avatar tidak terdengar. Renderer kini memaksa elemen audio remote `muted=false`, `volume=1`, dan memanggil `play()` saat event `start`; jika autoplay ditolak, tombol `Aktifkan suara avatar` muncul. Lint, TypeScript, build, dan session API lolos; hasil audio browser setelah patch masih perlu dikonfirmasi.
 
 ### BLOCKED / NOT TESTED
 

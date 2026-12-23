@@ -24,6 +24,7 @@ export function EasyRentSimliWidget({ initialMicRequest, onClose }: Props) {
   const [status, setStatus] = useState<Status>("connecting");
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [audioBlocked, setAudioBlocked] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
 
   const stopMedia = useCallback(() => {
@@ -37,6 +38,18 @@ export function EasyRentSimliWidget({ initialMicRequest, onClose }: Props) {
     stopMedia();
     onClose();
   }, [onClose, stopMedia]);
+
+  const resumeAvatarAudio = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.muted = false;
+    audio.volume = 1;
+    void audio.play().then(() => {
+      setAudioBlocked(false);
+    }).catch(() => {
+      setAudioBlocked(true);
+    });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,6 +96,7 @@ export function EasyRentSimliWidget({ initialMicRequest, onClose }: Props) {
       clientRef.current = simli;
       simli.on("start", () => {
         if (!cancelled) {
+          resumeAvatarAudio();
           setStatus("listening");
           setCopied(`stream:${Math.round(performance.now() - startedAt)}ms`);
         }
@@ -115,7 +129,7 @@ export function EasyRentSimliWidget({ initialMicRequest, onClose }: Props) {
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [endSession, initialMicRequest, stopMedia]);
+  }, [endSession, initialMicRequest, resumeAvatarAudio, stopMedia]);
 
   const toggleMic = () => {
     const nextMuted = !muted;
@@ -143,7 +157,7 @@ export function EasyRentSimliWidget({ initialMicRequest, onClose }: Props) {
           <div className="avatar-visual-column">
             <div className="avatar-video-frame simli-frame">
               <video ref={videoRef} autoPlay playsInline aria-label="Stream avatar Simli" />
-              <audio ref={audioRef} autoPlay playsInline />
+              <audio ref={audioRef} autoPlay playsInline muted={false} preload="auto" />
               {status === "connecting" || status === "error" ? <div className="avatar-video-placeholder"><span className="avatar-placeholder-orbit">{status === "connecting" ? <LoaderCircle className="spin" size={24} aria-hidden="true" /> : <Mic size={24} aria-hidden="true" />}</span><p>{status === "error" ? "Sesi belum tersedia" : "Menyiapkan avatar Simli"}</p><span>Realistic Male · kandidat 3/4</span></div> : null}
               <div className={`avatar-status status-${status}`}><span className="status-indicator" />{labels[status]}</div>
             </div>
@@ -152,6 +166,7 @@ export function EasyRentSimliWidget({ initialMicRequest, onClose }: Props) {
               <button className="control-button control-end" type="button" onClick={endSession}><X size={15} aria-hidden="true" />Akhiri sesi</button>
             </div>
             {error ? <div className="avatar-error" role="alert"><p>{error}</p></div> : null}
+            {audioBlocked ? <div className="avatar-error" role="alert"><p>Suara avatar diblokir browser.</p><button className="audio-retry-button" type="button" onClick={resumeAvatarAudio}>Aktifkan suara avatar</button></div> : null}
             {copied?.startsWith("stream:") ? <p className="simli-measurement" role="status">Klik hingga frame pertama: {copied.slice(7)}.</p> : null}
           </div>
           <div className="avatar-conversation-column">

@@ -10,6 +10,7 @@
         "livekit-client": "2.26.3",
         "lucide-react": "^1.94.0",
         "next": "^16.5.3",
+        "protoface-client": "^0.2.1",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "simli-client": "^3.2.0",
@@ -757,6 +758,8 @@
     "prelude-ls": ["prelude-ls@1.2.1", "", {}, "sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g=="],
 
     "prop-types": ["prop-types@15.8.1", "", { "dependencies": { "loose-envify": "^1.4.0", "object-assign": "^4.1.1", "react-is": "^16.13.1" } }, "sha512-oj87CgZICdulUohogVAR7AjlC0327U4el4L6eAvOqCeudMDVU0NThNaV+b9Df4dXgSP1gXMTnPdhfe/2qDH5cg=="],
+
+    "protoface-client": ["protoface-client@0.2.1", "", { "dependencies": { "livekit-client": "^2.15.15" }, "peerDependencies": { "react": ">=18" }, "optionalPeers": ["react"] }, "sha512-BzGRvZJinKZ2KEYx2TZqEbAgBuM3SloOzAAW4O3CjCsOLHtAeC0lQmbQ1d/3Rk8BCcEGt+YAX6s+ykpKKU+8ug=="],
 
     "punycode": ["punycode@2.3.1", "", {}, "sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg=="],
 

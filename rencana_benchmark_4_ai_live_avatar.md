@@ -4,7 +4,7 @@
 
 Sandbox ini membandingkan empat kandidat avatar suara dalam satu aplikasi lokal. Semua kandidat memakai skenario rental Easy Rent yang sama. Ini eksperimen development lokal, tidak terhubung ke database atau website produksi, dan tidak di-deploy.
 
-**Cakupan evaluasi: 4/4; penerimaan live terpisah.** Anam AI, bitHuman Kadek, dan Simli Lukas dipertahankan. Beyond Presence menjadi kandidat live keempat. Hedra dipindahkan ke catatan assessment video asinkron terpisah; tidak dihitung sebagai kandidat live. Progres 4/4 berarti kandidat tercakup, bukan bahwa seluruh penerimaan live lulus.
+**Cakupan evaluasi: 4/4; penerimaan live terpisah.** Anam AI, bitHuman Kadek, dan Simli Lukas dipertahankan. Protoface menjadi kandidat live keempat untuk melengkapi dua avatar kartun dan dua realistis. Beyond Presence dicatat sebagai alternatif realistis yang tidak memenuhi slot kartun pada paket saat ini. Hedra tetap menjadi assessment video asinkron terpisah. Progres 4/4 berarti kandidat tercakup, bukan bahwa seluruh penerimaan live lulus.
 
 ## Matriks kandidat
 
@@ -13,7 +13,7 @@ Sandbox ini membandingkan empat kandidat avatar suara dalam satu aplikasi lokal.
 | 1 | Anam AI | Realistis, perempuan | Done / standby | SDK resmi dipertahankan. Aktifkan melalui guard untuk melanjutkan uji browser. |
 | 2 | bitHuman — Kadek, Expression 2 | Kartun 3D, cowok | Done — standby | Embed token resmi dan widget lokal. Transcript dan status mic lintas-origin tidak tersedia di parent. Live browser acceptance belum stabil. |
 | 3 | Simli — Realistic Male (Lukas) | Realistis, cowok | Retained; Studio voice tersedia | Agent Studio tersimpan berhasil merender video/audio sapaan pada QA sintetis; model native Studio berbeda identitas dari gateway Luna perusahaan. |
-| 4 | Beyond Presence Managed Agent | Avatar sesuai agent yang dipilih di Studio | Key PASS; live QA BLOCKED | Key valid (HTTP 204), tetapi daftar agent kosong (HTTP 200); agent ID belum ada. Tidak ada sesi vendor dibuat. |
+| 4 | Protoface — avatar kartun perempuan | Kartun 3D, perempuan | Implemented; embed/live QA BLOCKED | SDK browser resmi memakai managed conversation `embed_id`. API key dan avatar ID saja belum cukup untuk memulai percakapan penuh. |
 
 LemonSlice tidak dipilih karena akses uji API gratis tidak tersedia untuk eksperimen ini dan penggunaan berbayar perlu dinilai terpisah. D-ID dilewati karena pendekatan animasi generasi lama kurang sesuai untuk benchmark percakapan live duplex.
 
@@ -45,7 +45,7 @@ Untuk bitHuman, transcript/status suara di parent tidak tersedia; catatan QA har
 
 ## Scorecard
 
-| Kriteria (skala 1–5) | Anam | bitHuman | Simli | Beyond Presence |
+| Kriteria (skala 1–5) | Anam | bitHuman | Simli | Protoface |
 |---|---:|---:|---:|---:|
 | Kualitas visual | _/5 | _/5 | _/5 | _/5 |
 | Lip-sync Bahasa Indonesia | _/5 | _/5 | _/5 | _/5 |
@@ -136,28 +136,31 @@ Mode `SIMLI_SESSION_MODE=studio` memakai agent Lukas dari Studio (agent ID dari 
 
 QA preview Ayu: image loaded, MP3 duration 7.42s and browser playback state playing; billing blocker visible, zero video elements. Lint, TypeScript and build pass. Actual speaker perception/output lip-sync are not claimed. Named QA browser closed.
 
-## Kandidat live 4/4 — Beyond Presence (2026-12-23)
+## Kandidat live 4/4 — Protoface (2026-12-23)
 
-### PASS — kontrak dan implementasi
+### PASS — kontrak dan implementasi lokal
 
-- Dokumentasi resmi mengonfirmasi `GET /v1/auth/verify`, `GET /v1/agents`, dan `POST /v1/livekit-rooms`. OpenAPI publik hanya mendokumentasikan pembuatan room; tidak ada operasi delete/end conversation di schema yang diperiksa.
-- `POST /v1/livekit-rooms` memerlukan `agent_id`; respons menyediakan `livekit_url` dan `livekit_token` untuk client LiveKit.
-- Adapter route berjalan server-side, menerima key dari `BEYOND_PRESENCE_API_KEY` atau alias lokal `API_KEY_BEYOND_PRESENCE`, dan hanya mengirim detail room ephemeral yang diperlukan kepada browser. Daftar agent lokal membatasi respons ke id, nama, avatar ID, dan bahasa; system prompt tidak dikirim.
-- Renderer menggunakan `livekit-client` langsung, memulai izin mic dari tindakan pengguna, dan melakukan disconnect serta stop track lokal saat panel ditutup/unmount/pagehide. Transcript diproses hanya bila agent menerbitkan event LiveKit.
+- Official `protoface-client@0.2.1` type declarations were read from `node_modules` before implementing the React integration.
+- The managed-conversation SDK consumes an embed ID and owns microphone permission, consent, LiveKit media, transcript events, and session cleanup.
+- The active provider registry now has four candidates; Protoface replaces Beyond Presence for the cartoon-female slot.
 
-### PASS — validasi key
+### BLOCKED — embed and live session
 
-- Key lokal yang tersimpan diterima endpoint resmi `GET /v1/auth/verify` (HTTP 204).
-- `GET /v1/agents?limit=50` mengembalikan HTTP 200 dengan daftar agent kosong. Tidak ada prompt atau data sensitif yang dicatat.
+- Current local setup includes Protoface API key and avatar ID variables but no `PROTOFACE_EMBED_ID`.
+- The official managed browser SDK requires an embed ID. The alternative direct API integration requires a LiveKit project and assistant audio pipeline; these are not configured in this Next.js sandbox.
+- No live vendor request was made during this continuation.
 
-### BLOCKED — agent dan sesi nyata
+### PASS — localhost setup checks
 
-- `BEYOND_PRESENCE_AGENT_ID` belum tersedia dan akun belum mempunyai Managed Agent. API key saja tidak cukup untuk membuat room.
-- Tidak ada sesi dibuat dan tidak ada kredit vendor dikonsumsi.
+- Homepage returned HTTP 200. `GET /api/avatar/providers` returned HTTP 200 with four candidates, Protoface selected/enabled but `ready=false`, and no secret fields.
+- `POST /api/avatar/session` returned HTTP 400 `PROVIDER_CONFIG_MISSING` naming only `PROTOFACE_EMBED_ID`.
+- `bun run lint`, `bun x tsc --noEmit`, and `bun run build` passed.
 
 ### NOT TESTED
 
-- Verifikasi key, pemuatan daftar agent, LiveKit room, video/audio browser, izin mikrofon, percakapan duplex, transcript, lip-sync, latency, dan durasi billing vendor.
-- `room.disconnect()` membersihkan koneksi client dan track lokal, namun tidak membuktikan sesi backend langsung berakhir. Batas sesi agent dan perilaku billing harus dicek di Studio karena API resmi tidak mendokumentasikan endpoint end-session.
+- Protoface embed load, microphone, assistant voice, duplex/barge-in, transcript, lip-sync, latency, and vendor billing/session cleanup.
+- No live session was created and no credits were consumed during this implementation.
 
-Buat Managed Agent di Beyond Presence Studio terlebih dahulu dan pilih avatar, LLM, voice, serta prompt. Setelah agent tersedia, buka `/api/avatar/beyondpresence/agents`, pilih ID, lalu tambahkan sebagai `BEYOND_PRESENCE_AGENT_ID`. Aktifkan provider lewat `ACTIVE_AVATAR_PROVIDER=beyondpresence` dan `PROVIDER_BEYONDPRESENCE_ENABLED=true`, lalu restart server. Jangan mengirim key atau token ke browser melalui env client maupun dokumentasi.
+### Beyond Presence alternative (historical)
+
+- Key verification passed previously, but the account had no Managed Agent and the visible stock avatars were realistic. Personal avatar creation was not available on the current plan; Beyond Presence therefore did not satisfy the remaining cartoon slot.

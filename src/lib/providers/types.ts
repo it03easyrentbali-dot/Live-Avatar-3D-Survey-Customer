@@ -1,4 +1,4 @@
-export type AvatarProviderId = "anam" | "bithuman" | "simli" | "beyondpresence";
+export type AvatarProviderId = "anam" | "bithuman" | "simli" | "protoface" | "beyondpresence";
 export type AvatarBenchmarkState = "done" | "active" | "pending";
 
 export type AvatarProviderSummary = {

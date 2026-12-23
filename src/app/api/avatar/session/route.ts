@@ -1,8 +1,7 @@
 import { createAnamSessionToken } from "@/lib/providers/anam";
 import { createBitHumanSession } from "@/lib/providers/bithuman";
 import { createSimliSession } from "@/lib/providers/simli";
-import { createBeyondPresenceSession } from "@/lib/providers/beyondpresence";
-import { getActiveAvatarProvider, isProviderEnabled, providerCredentialsReady } from "@/lib/providers/registry";
+import { getActiveAvatarProvider, isProviderEnabled, missingProviderCredentials, providerCredentialsReady } from "@/lib/providers/registry";
 
 export const dynamic = "force-dynamic";
 
@@ -12,17 +11,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ code: "PROVIDER_DISABLED", error: "Provider avatar aktif belum diaktifkan atau konfigurasinya belum lengkap." }, { status: 403 });
   }
   if (!providerCredentialsReady(provider)) {
-    const names = provider === "anam"
-      ? ["ANAM_API_KEY", "ANAM_PERSONA_ID"]
-      : provider === "bithuman"
-        ? ["BITHUMAN_API_KEY", "BITHUMAN_AGENT_CODE"]
-        : provider === "beyondpresence" ? ["BEYOND_PRESENCE_API_KEY", "BEYOND_PRESENCE_AGENT_ID"]
-        : process.env.SIMLI_SESSION_MODE === "studio" ? ["SIMLI_API_KEY", "SIMLI_AGENT_ID"] : ["SIMLI_API_KEY", "SIMLI_FACE_ID"];
-    const missing = names.filter((name) => {
-      if (name === "SIMLI_FACE_ID" && process.env.FACE_ID_SIMLI?.trim()) return false;
-      if (name === "BEYOND_PRESENCE_API_KEY" && process.env.API_KEY_BEYOND_PRESENCE?.trim()) return false;
-      return !process.env[name]?.trim();
-    });
+    const missing = missingProviderCredentials(provider);
     return Response.json({ code: "PROVIDER_CONFIG_MISSING", error: `Konfigurasi provider belum lengkap (${missing.join(", ")}). Isi .env.local lalu mulai ulang server.` }, { status: 400 });
   }
   if (provider === "anam") return createAnamSessionToken();
@@ -35,5 +24,8 @@ export async function POST(request: Request): Promise<Response> {
     return createBitHumanSession(fingerprint);
   }
   if (provider === "simli") return createSimliSession();
-  return createBeyondPresenceSession();
+  if (provider === "protoface") {
+    return Response.json({ provider, session: { embedId: process.env.PROTOFACE_EMBED_ID?.trim() } }, { headers: { "Cache-Control": "no-store" } });
+  }
+  return Response.json({ code: "PROVIDER_UNSUPPORTED", error: "Provider avatar aktif tidak tersedia dalam matriks benchmark." }, { status: 403 });
 }

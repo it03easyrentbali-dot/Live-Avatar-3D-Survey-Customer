@@ -103,3 +103,13 @@ Harga vendor perlu diverifikasi saat kandidat dijalankan; nilai estimasi lama ti
 **BLOCKED audio:** `/v1/audio/speech` mengembalikan HTTP 404. Belum ada API TTS/STT terverifikasi; tidak mengklaim avatar memiliki suara jawaban AI atau duplex. Mikrofon pelanggan tidak dikirim ke renderer sebagai suara asisten.
 
 **PASS QA teks:** lint, TypeScript, build; HTTP chat lokal 200 dengan jawaban, input invalid 400, origin lain 403. Browser mengklik chip Avanza dan menampilkan transcript user/Luna dengan tarif bertanda placeholder. Satu sesi QA menampilkan frame avatar, UI mencatat sekitar 3,2 detik; ini satu pengamatan, bukan rata-rata benchmark. Browser QA ditutup; server lokal tetap tersedia untuk uji manual.
+
+### Integrasi agent Studio tersimpan (2026-12-23)
+
+Mode `SIMLI_SESSION_MODE=studio` memakai agent Lukas dari Studio (agent ID dari URL editor, bukan Face ID). Read-only GET agent berhasil: bahasa `id`, model label `gpt-6-luna`, voice ElevenLabs. Mint token Auto berhasil dan signaling menerima event `session` dengan ICE. API key server-only; token dibatasi 120 detik dan localhost. Mikrofon dihubungkan ke agent percakapan melalui renegosiasi mic-offer, bukan input lip-sync mentah.
+
+**Identitas model:** agent Studio tersimpan ber-provider `openai` tanpa custom endpoint. Label model sama tidak membuktikan gateway Luna perusahaan dipakai. Jalur teks cadangan tetap memakai gateway perusahaan. Prompt/harga lokal tidak otomatis mengubah prompt Studio; pengujian suara mengikuti prompt yang disimpan pengguna.
+
+**Risiko kompatibilitas:** jalur Auto deprecated di dokumentasi resmi tetapi masih dipakai Studio; adapter diisolasi dan dipakai hanya untuk benchmark localhost ini. Protokol diverifikasi dari source frontend publik Studio dan dokumentasi token resmi.
+
+**PASS Studio voice localhost QA:** lint/typecheck/build; session API HTTP 200; browser dengan mikrofon sintetis menampilkan Lukas 768×768, satu track audio remote terpasang dan diputar (readyState 4), caption sapaan Indonesia diterima. Mute mengubah kontrol ke Unmute tanpa menghentikan audio remote. Close menghapus dialog serta srcObject video/audio. Browser QA ditutup. **NOT TESTED:** kualitas speaker fisik, pertanyaan suara natural, interupsi dan duplex.

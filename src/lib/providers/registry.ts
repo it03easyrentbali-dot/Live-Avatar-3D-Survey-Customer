@@ -55,6 +55,9 @@ export function isProviderEnabled(provider: AvatarProviderId): boolean {
 }
 
 export function providerCredentialsReady(provider: AvatarProviderId): boolean {
+  if (provider === "simli" && process.env.SIMLI_SESSION_MODE === "studio") {
+    return Boolean(process.env.SIMLI_API_KEY?.trim() && process.env.SIMLI_AGENT_ID?.trim());
+  }
   const definition = providerDefinitions.find((candidate) => candidate.id === provider);
   return Boolean(definition && definition.credentials.every((name) => {
     const names = [name, ...(definition.credentialAliases?.[name] ?? [])];

@@ -3,6 +3,23 @@ const SIMLI_REQUEST_TIMEOUT_MS = 30_000;
 
 export async function createSimliSession() {
   const apiKey = process.env.SIMLI_API_KEY?.trim();
+  if (process.env.SIMLI_SESSION_MODE === "studio") {
+    const agentId = process.env.SIMLI_AGENT_ID?.trim();
+    if (!apiKey || !agentId) return Response.json({ code: "PROVIDER_CONFIG_MISSING", error: "Isi SIMLI_API_KEY dan SIMLI_AGENT_ID untuk sesi Studio." }, { status: 400 });
+    try {
+      const response = await fetch(`${SIMLI_API}/auto/token`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-simli-api-key": apiKey },
+        body: JSON.stringify({ expiryStamp: Math.floor(Date.now() / 1000) + 120, createTranscript: true, originAllowList: ["127.0.0.1:3002", "localhost:3002", "localhost:3000", "127.0.0.1:3000"] }),
+        cache: "no-store", signal: AbortSignal.timeout(SIMLI_REQUEST_TIMEOUT_MS),
+      });
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) return Response.json({ code: "PROVIDER_UPSTREAM_ERROR", error: `Sesi Studio ditolak Simli (HTTP ${response.status}).` }, { status: 502 });
+      if (!payload || typeof payload !== "object" || !("session_token" in payload) || typeof payload.session_token !== "string") return Response.json({ code: "PROVIDER_INVALID_RESPONSE", error: "Token Studio tidak valid." }, { status: 502 });
+      return Response.json({ provider: "simli", session: { mode: "studio", sessionToken: payload.session_token, agentId } }, { headers: { "Cache-Control": "no-store" } });
+    } catch {
+      return Response.json({ code: "PROVIDER_UNREACHABLE", error: "Sesi Studio belum dapat dihubungi. Coba lagi." }, { status: 502 });
+    }
+  }
   const faceId = process.env.SIMLI_FACE_ID?.trim() || process.env.FACE_ID_SIMLI?.trim();
   if (!apiKey || !faceId) {
     return Response.json({

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, LoaderCircle, Mic, X } from "lucide-react";
+import { LoaderCircle, Mic, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SimliClient } from "simli-client";
 
@@ -22,9 +22,16 @@ export function EasyRentSimliWidget({ onClose }: Props) {
   const [status, setStatus] = useState<Status>("connecting");
   const [error, setError] = useState<string | null>(null);
   const [audioBlocked, setAudioBlocked] = useState(false);
+  const chatControllerRef = useRef<AbortController | null>(null);
+  const [messages, setMessages] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
+  const [question, setQuestion] = useState("");
+  const [thinking, setThinking] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
   const stopMedia = useCallback(() => {
+    chatControllerRef.current?.abort();
+    chatControllerRef.current = null;
     void clientRef.current?.stop().catch(() => undefined);
     clientRef.current = null;
   }, []);
@@ -113,12 +120,33 @@ export function EasyRentSimliWidget({ onClose }: Props) {
     };
   }, [endSession, resumeAvatarAudio, stopMedia]);
 
-  const copyPrompt = async (prompt: string) => {
+  const askLuna = async (text: string) => {
+    if (chatControllerRef.current || !text.trim()) return;
+    const input = [...messages, { role: "user" as const, content: text.trim() }].slice(-11);
+    const controller = new AbortController();
+    chatControllerRef.current = controller;
+    setThinking(true);
+    setChatError(null);
+    setQuestion("");
     try {
-      await navigator.clipboard.writeText(prompt);
-      setCopied(prompt);
-    } catch {
-      setError("Clipboard tidak tersedia. Pertanyaan belum dapat disalin.");
+      const response = await fetch("/api/avatar/chat", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: input }), signal: controller.signal,
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        throw new Error(payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string" ? payload.error : "Luna belum dapat menjawab.");
+      }
+      if (!payload || typeof payload !== "object" || !("reply" in payload) || typeof payload.reply !== "string") throw new Error("Jawaban Luna tidak valid.");
+      setMessages([...input, { role: "assistant", content: payload.reply }]);
+    } catch (reason) {
+      if (!controller.signal.aborted) {
+        setChatError(reason instanceof Error ? reason.message : "Koneksi Luna gagal.");
+        setQuestion(text);
+      }
+    } finally {
+      if (!controller.signal.aborted) setThinking(false);
+      if (chatControllerRef.current === controller) chatControllerRef.current = null;
     }
   };
 
@@ -146,12 +174,21 @@ export function EasyRentSimliWidget({ onClose }: Props) {
             {copied?.startsWith("stream:") ? <p className="simli-measurement" role="status">Klik hingga frame pertama: {copied.slice(7)}.</p> : null}
           </div>
           <div className="avatar-conversation-column">
-            <div className="conversation-heading"><div><p className="eyebrow">Simli · streaming avatar</p><h3>Preview avatar</h3></div></div>
-            <div className="transcript-list simli-transcript"><div className="transcript-empty"><span><Mic size={20} aria-hidden="true" /></span><p>Percakapan AI belum terhubung</p><small>Avatar saat ini hanya menampilkan preview. Layanan jawaban dan suara AI perlu dihubungkan sebelum Anda dapat mengobrol.</small></div></div>
-            <div className="suggestion-area"><p>Contoh pertanyaan Easy Rent · salin untuk alur AI berikutnya</p><div className="suggestion-list">{prompts.map((prompt) => <button className="suggestion-chip" type="button" key={prompt} onClick={() => void copyPrompt(prompt)}><span>{prompt}</span>{copied === prompt ? <Check size={13} aria-label="Tersalin" /> : null}</button>)}</div></div>
+            <div className="conversation-heading"><div><p className="eyebrow">Simli · streaming avatar</p><h3>EasyRent Luna</h3></div></div>
+            <div className="transcript-list simli-transcript" aria-live="polite" aria-busy={thinking}>
+              {messages.length ? messages.map((message, index) => <div className="luna-message" key={index}><strong>{message.role === "user" ? "Anda" : "Luna"}</strong><p>{message.content}</p></div>) : <div className="transcript-empty"><span><Mic size={20} aria-hidden="true" /></span><p>Tanya EasyRent Luna</p><small>Jawaban tersedia dalam teks. Suara dan percakapan mikrofon belum tersedia.</small></div>}
+              {thinking ? <p role="status">Luna sedang menyiapkan jawaban…</p> : null}
+            </div>
+            {chatError ? <p role="alert" className="avatar-error">{chatError}</p> : null}
+            <form className="luna-form" onSubmit={(event) => { event.preventDefault(); void askLuna(question); }}>
+              <label className="sr-only" htmlFor="luna-question">Pertanyaan untuk Luna</label>
+              <input id="luna-question" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Tulis pertanyaan sewa mobil…" maxLength={2000} disabled={thinking} />
+              <button type="submit" disabled={thinking || !question.trim()}>Kirim</button>
+            </form>
+            <div className="suggestion-area"><p>Contoh pertanyaan Easy Rent</p><div className="suggestion-list">{prompts.map((prompt) => <button className="suggestion-chip" type="button" key={prompt} disabled={thinking} onClick={() => void askLuna(prompt)}><span>{prompt}</span></button>)}</div></div>
           </div>
         </div>
-        <footer className="avatar-panel-footer">Simli preview <span>·</span> Percakapan AI belum tersedia</footer>
+        <footer className="avatar-panel-footer">Simli + EasyRent Luna <span>·</span> Jawaban teks aktif; suara AI belum tersedia</footer>
       </section>
     </div>
   );

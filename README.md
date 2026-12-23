@@ -9,7 +9,8 @@ Standalone local benchmark for Easy Rent Bali live avatar candidates. Progress i
 - `GET /api/avatar/providers` exposes four public provider statuses without credentials. `POST /api/avatar/session` applies the active-provider and enabled-provider guard before routing.
 - Anam retains its official `@anam-ai/js-sdk` adapter and legacy token route. Its API key is server-only.
 - bitHuman uses the documented server-side embed-token API and embeds Kadek's official cross-origin iframe. `BITHUMAN_API_KEY` is server-only; only a short-lived embed token is returned to the browser.
-- Simli uses the documented Compose token and ICE endpoints from a server-only adapter. `SIMLI_API_KEY` never enters the browser; only the short-lived session token and ICE configuration needed by WebRTC are returned.
+- Simli uses the Compose token endpoint and LiveKit transport. `SIMLI_API_KEY` never enters the browser; only the short-lived session token is returned.
+- `POST /api/avatar/chat` connects Simli's text panel to EasyRent Luna through the verified Responses API. Luna credentials stay server-side; browser history is limited and held only in memory.
 - The Simli renderer uses `simli-client` for avatar preview. Microphone capture and forwarding are disabled: sending customer speech to this audio-driven renderer only reproduces that speech. A separate conversational backend must provide assistant audio before voice-agent testing can pass.
 - bitHuman's cross-origin embed does not expose live transcript, speaking/listening events or parent-controlled mute. The widget explains these limits and removes the iframe on close/unmount.
 - The server builds the assistant system prompt from the local rental knowledge module. All displayed prices and example policies are development placeholders.
@@ -21,6 +22,7 @@ src/
   app/
     api/avatar/providers/route.ts    Public benchmark status, no secrets
     api/avatar/session/route.ts      Guarded active-provider routing
+    api/avatar/chat/route.ts         Guarded Luna text conversation
     api/anam/session-token/route.ts  Backward-compatible guarded Anam route
     globals.css                     Responsive customer and avatar UI
     layout.tsx                      Document metadata and root styles
@@ -28,7 +30,7 @@ src/
   components/avatar/
     EasyRentAvatarWidget.tsx         Anam SDK stream, transcript, controls, cleanup
     EasyRentBitHumanWidget.tsx       bitHuman embed, session cleanup and UI
-    EasyRentSimliWidget.tsx          Simli WebRTC video, mic lip-sync and cleanup
+    EasyRentSimliWidget.tsx          Simli preview, Luna text chat and cleanup
   data/
     easyrent-knowledge.ts            Editable development prices and rental SOP
   lib/
@@ -56,7 +58,7 @@ src/
    bun run dev
    ```
 
-5. Open <http://localhost:3000> and select **Bicara dengan Asisten Easy Rent**. Grant microphone access to send audio for Simli lip-sync. The current Simli integration does not answer spoken questions.
+5. Open <http://localhost:3000> and select **Bicara dengan Asisten Easy Rent**. For Simli, configure the Luna variables below, then type a question or use a chip. The current Simli flow does not capture microphone audio or produce assistant speech.
 
 To configure bitHuman instead, set `ACTIVE_AVATAR_PROVIDER=bithuman`, `PROVIDER_BITHUMAN_ENABLED=true`, and add `BITHUMAN_AGENT_CODE` plus `BITHUMAN_API_KEY`.
 
@@ -70,8 +72,8 @@ Edit `src/data/easyrent-knowledge.ts` to update vehicle classes, placeholder dai
 
 - [ ] `.env.local` contains only the private provider credentials needed for the selected candidate and is not staged.
 - [ ] The page works at desktop and tablet widths; the floating assistant opens the same widget as the main CTA.
-- [ ] Microphone permission prompt begins from the customer's click; denial is explained and can be retried.
-- [ ] The selected provider opens its avatar. For Simli, verify preview rendering and that no microphone permission is requested. Conversation remains blocked pending a separate voice backend.
+- [ ] Anam microphone permission begins from the customer's click; Simli text chat does not request microphone access.
+- [ ] The selected provider opens its avatar. For Simli, verify preview rendering and that no microphone permission is requested. Luna text answers work through the question form and chips; voice remains blocked pending a speech backend.
 - [ ] If testing spoken AI answers or interruption/barge-in, provide and validate a separate supported STT/LLM/TTS or realtime conversational backend first.
 - [ ] Closing the bitHuman panel, pressing Escape, navigating away, and unmounting remove the iframe. Parent transcript and provider speaking state are unavailable across the iframe boundary.
 - [ ] Anam standby retains its SDK transcript, mute/unmute, greeting, and cleanup behavior when explicitly enabled.
@@ -81,7 +83,7 @@ Edit `src/data/easyrent-knowledge.ts` to update vehicle classes, placeholder dai
 
 ## Simli Candidate 3/4
 
-The official `simli-client@3.2.0` package is installed and its declaration file was inspected before integration. The route calls `POST https://api.simli.ai/compose/token` using `x-simli-api-key`; credentials stay in the server route. The browser uses the SDK's LiveKit transport, `SimliClient`, `start`, `stop`, `on("start" | "speaking" | "silent" | "error")`, and `listenToMediastreamTrack` APIs. LiveKit mode does not require P2P ICE credentials. A small adapter guard drops queued microphone chunks after the SDK signaling socket closes; the SDK's worklet callback otherwise attempts to send to a non-open WebSocket.
+The official `simli-client@3.2.0` package is installed and its declaration file was inspected before integration. The route calls `POST https://api.simli.ai/compose/token` using `x-simli-api-key`; credentials stay in the server route. The browser uses the SDK's LiveKit transport, `SimliClient`, `start`, `stop`, `on("start" | "speaking" | "silent" | "error")` APIs. LiveKit mode does not require P2P ICE credentials. Microphone forwarding is disabled to avoid reproducing customer speech; the old SDK audio guard is retained for reference until assistant audio is integrated.
 
 Use `SIMLI_FACE_ID` for the selected avatar. Existing local setups using `FACE_ID_SIMLI` are accepted as an alias. The UI measures click-to-first-frame when a session succeeds; no latency score is claimed without that observation. Simli's streaming avatar does not supply a conversational AI backend in this integration.
 
@@ -98,3 +100,11 @@ This project has no external database and has no deployment configuration. It is
 ### Simli microphone echo correction (2026-12-23)
 
 The previous implementation forwarded customer microphone audio to Simli, so the avatar repeated the customer voice. Autoplay changes did not address this cause. Microphone capture and forwarding have now been removed from the Simli flow; the panel explicitly displays preview-only status. Existing Anam configuration does not expose a standalone EasyRent Luna endpoint. Assistant responses, assistant voice, transcript and duplex remain **BLOCKED** until a conversational API is supplied and integrated.
+
+### EasyRent Luna integration (2026-12-23)
+
+Configure server-only `LUNA_API_BASE_URL`, `LUNA_API_KEY`, and `LUNA_MODEL` in `.env.local`. The server calls the verified `/v1/responses` contract with the rental knowledge prompt; only the reply text reaches the client. The Simli panel supports typed questions and working question chips, shows a transcript, and cancels pending chat on close. No database or production deployment is involved.
+
+Gateway verification: Bun requests to `/v1/models` and `/v1/responses` returned HTTP 200; `gpt-6-luna` is listed. Python requests were rejected by Cloudflare (403 / 1010), so that result does not establish a gateway outage. `/v1/audio/speech` returned HTTP 404. Luna text integration does not supply TTS or STT; voice output, microphone conversation and duplex remain **BLOCKED** pending a supported speech service. Customer microphone audio is never sent to Simli as assistant speech.
+
+Local QA after integration: lint, typecheck and build passed; actual localhost chat returned HTTP 200 with a Luna reply, invalid messages returned 400, and foreign origin returned 403. Browser QA clicked the Avanza chip and observed user/Luna transcript entries and the reply identifying rates as development placeholders. One avatar frame was observed (UI click-to-frame about 3.2 seconds in that run only). The QA panel/session were closed; the local server stays available for manual tests. No voice/duplex acceptance is claimed.

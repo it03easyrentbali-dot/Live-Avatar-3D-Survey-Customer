@@ -12,7 +12,7 @@ Sandbox ini membandingkan empat kandidat avatar suara dalam satu aplikasi lokal.
 |---|---|---|---|---|
 | 1 | Anam AI | Realistis, perempuan | Done / standby | SDK resmi dipertahankan. Aktifkan melalui guard untuk melanjutkan uji browser. |
 | 2 | bitHuman — Kadek, Expression 2 | Kartun 3D, cowok | Done — standby | Embed token resmi dan widget lokal. Transcript dan status mic lintas-origin tidak tersedia di parent. Live browser acceptance belum stabil. |
-| 3 | Simli — Realistic Male (Lukas) | Realistis, cowok | Active — 3/4; session API pass, browser render blocked | Official `simli-client` renderer dan server Compose token/ICE adapter tersedia. `FACE_ID_SIMLI` diterima sebagai alias. Simli menerima audio untuk lip-sync, tetapi belum ada STT/LLM/TTS conversational backend. |
+| 3 | Simli — Realistic Male (Lukas) | Realistis, cowok | Active — 3/4; Luna text terintegrasi, suara pending | Renderer LiveKit dan token server tersedia. Luna memakai Responses API server-side; mikrofon tidak diteruskan ke avatar. TTS/STT belum tersedia. |
 | 4 | Hedra | Kartun 3D, cewek | Pending — 4/4 | Belum ada adapter atau kredensial yang disiapkan. |
 
 LemonSlice tidak dipilih karena akses uji API gratis tidak tersedia untuk eksperimen ini dan penggunaan berbayar perlu dinilai terpisah. D-ID dilewati karena pendekatan animasi generasi lama kurang sesuai untuk benchmark percakapan live duplex.
@@ -41,7 +41,7 @@ Embed berjalan pada origin bitHuman. Tanpa dukungan integrasi tambahan dari prov
 4. Interupsi dengan pertanyaan antar ke Bandara Ngurah Rai; catat perilaku barge-in.
 5. Catat waktu respons, kualitas visual/lip-sync, kegagalan, serta biaya aktual dari sumber resmi.
 
-Untuk bitHuman, transcript/status suara di parent tidak tersedia; catatan QA harus dilakukan manual dari embed. Jangan menganggap status embed `load` membuktikan koneksi mic sukses. Untuk Simli, ukur click-to-first-frame dari UI, stabilitas streaming, dan lip-sync mikrofon. Event SDK `speaking` hanya mencerminkan state streaming avatar; tanpa STT/LLM/TTS, itu bukan bukti bahwa AI memahami atau menjawab pelanggan.
+Untuk bitHuman, transcript/status suara di parent tidak tersedia; catatan QA harus dilakukan manual dari embed. Jangan menganggap status embed `load` membuktikan koneksi mic sukses. Untuk Simli, ukur click-to-first-frame dari UI, stabilitas streaming, dan akurasi jawaban teks Luna. Lip-sync suara asisten menunggu TTS. Event SDK `speaking` hanya mencerminkan state streaming avatar; tanpa STT/LLM/TTS, itu bukan bukti bahwa AI memahami atau menjawab pelanggan.
 
 ## Scorecard
 
@@ -65,7 +65,7 @@ Harga vendor perlu diverifikasi saat kandidat dijalankan; nilai estimasi lama ti
 - Panel ditutup, browser QA ditutup, dan dev server yang dimulai untuk tes dihentikan. Port 3000 sedang occupied namun tidak dapat dijangkau dari proses ini, jadi smoke memakai port 3002.
 - Kesimpulan: token API pernah berhasil, tetapi sesi avatar suara live belum terverifikasi karena akses ke endpoint provider tidak stabil dari host uji.
 
-## Hasil kandidat Simli (Progres 3/4, 2026-12-22)
+## Riwayat hasil kandidat Simli (Progres 3/4, 2026-12-22; lihat pembaruan terbaru di bawah)
 
 ### PASS
 
@@ -93,3 +93,13 @@ Harga vendor perlu diverifikasi saat kandidat dijalankan; nilai estimasi lama ti
 ### Koreksi akar masalah suara Simli (2026-12-23)
 
 **FAIL sebelumnya:** audio mikrofon pelanggan dikirim langsung ke renderer Simli sehingga avatar menirukan suara pelanggan. Perubahan autoplay tidak memperbaiki sumber audio tersebut. **Perbaikan:** capture dan forwarding mikrofon di jalur Simli dihapus; panel menampilkan preview dan status percakapan belum terhubung. **BLOCKED:** jawaban AI, suara asisten, transcript, dan duplex memerlukan endpoint percakapan beserta akses resmi; konfigurasi yang tersedia hanya menyediakan token avatar Simli. Belum ada klaim percakapan berhasil.
+
+### Integrasi Luna dan batas audio (2026-12-23)
+
+**PASS gateway:** request runtime Bun ke `/v1/models` dan `/v1/responses` menghasilkan HTTP 200; model `gpt-6-luna` tersedia. Python ditolak Cloudflare 403 / 1010, tetapi jalur runtime Bun berhasil. Konfigurasi endpoint/model/key hanya disimpan lokal; template tidak mengandung secret.
+
+**IMPLEMENTED:** route lokal `POST /api/avatar/chat` memakai prompt pengetahuan rental dan Responses API Luna. Panel mendukung pertanyaan teks, chip yang benar-benar mengirim pertanyaan, transcript, status menunggu/error, dan abort saat tutup.
+
+**BLOCKED audio:** `/v1/audio/speech` mengembalikan HTTP 404. Belum ada API TTS/STT terverifikasi; tidak mengklaim avatar memiliki suara jawaban AI atau duplex. Mikrofon pelanggan tidak dikirim ke renderer sebagai suara asisten.
+
+**PASS QA teks:** lint, TypeScript, build; HTTP chat lokal 200 dengan jawaban, input invalid 400, origin lain 403. Browser mengklik chip Avanza dan menampilkan transcript user/Luna dengan tarif bertanda placeholder. Satu sesi QA menampilkan frame avatar, UI mencatat sekitar 3,2 detik; ini satu pengamatan, bukan rata-rata benchmark. Browser QA ditutup; server lokal tetap tersedia untuk uji manual.

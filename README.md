@@ -1,6 +1,6 @@
 # Easy Rent Bali AI Avatar Benchmark
 
-Standalone local benchmark for Easy Rent Bali live avatar candidates. Evaluation coverage is 4/4: Anam, bitHuman and Simli are retained; Hedra has a documented capability assessment. This does not mean all four passed live acceptance. Simli remains the configured local voice provider.
+Standalone local benchmark for Easy Rent Bali live avatar candidates. Evaluation coverage is 4/4: Anam, bitHuman and Simli are retained; Beyond Presence is the current fourth live candidate. Hedra remains documented as a separate asynchronous-video assessment. This does not mean all four passed live acceptance. The existing local provider selection is preserved.
 
 ## Architecture
 
@@ -11,6 +11,8 @@ Standalone local benchmark for Easy Rent Bali live avatar candidates. Evaluation
 - bitHuman uses the documented server-side embed-token API and embeds Kadek's official cross-origin iframe. `BITHUMAN_API_KEY` is server-only; only a short-lived embed token is returned to the browser.
 - Simli uses the Compose token endpoint and LiveKit transport. `SIMLI_API_KEY` never enters the browser; only the short-lived session token is returned.
 - `POST /api/avatar/chat` connects Simli's text panel to EasyRent Luna through the verified Responses API. Luna credentials stay server-side; browser history is limited and held only in memory.
+- Beyond Presence uses the official `POST /v1/livekit-rooms` API and LiveKit JS client. The API key stays server-side; the short-lived LiveKit room token is returned to the browser for the WebRTC connection.
+- `GET /api/avatar/beyondpresence/agents` lists only agent ID, name, avatar ID, and language to help configure the local agent. It never returns prompts or credentials.
 - The Simli renderer uses `simli-client` for avatar preview. Microphone capture and forwarding are disabled: sending customer speech to this audio-driven renderer only reproduces that speech. A separate conversational backend must provide assistant audio before voice-agent testing can pass.
 - bitHuman's cross-origin embed does not expose live transcript, speaking/listening events or parent-controlled mute. The widget explains these limits and removes the iframe on close/unmount.
 - The server builds the assistant system prompt from the local rental knowledge module. All displayed prices and example policies are development placeholders.
@@ -22,6 +24,7 @@ src/
   app/
     api/avatar/providers/route.ts    Public benchmark status, no secrets
     api/avatar/session/route.ts      Guarded active-provider routing
+    api/avatar/beyondpresence/agents/route.ts  Safe agent setup metadata
     api/avatar/chat/route.ts         Guarded Luna text conversation
     api/anam/session-token/route.ts  Backward-compatible guarded Anam route
     globals.css                     Responsive customer and avatar UI
@@ -31,6 +34,7 @@ src/
     EasyRentAvatarWidget.tsx         Anam SDK stream, transcript, controls, cleanup
     EasyRentBitHumanWidget.tsx       bitHuman embed, session cleanup and UI
     EasyRentSimliWidget.tsx          Simli preview, Luna text chat and cleanup
+    EasyRentBeyondPresenceWidget.tsx LiveKit avatar, mic, transcript events and cleanup
   data/
     easyrent-knowledge.ts            Editable development prices and rental SOP
   lib/
@@ -64,6 +68,8 @@ To configure bitHuman instead, set `ACTIVE_AVATAR_PROVIDER=bithuman`, `PROVIDER_
 
 To activate Anam instead, set `ACTIVE_AVATAR_PROVIDER=anam`, `PROVIDER_ANAM_ENABLED=true`, and populate `ANAM_API_KEY` plus `ANAM_PERSONA_ID`. Only one provider is routed per new session. Disabled providers return HTTP 403 `PROVIDER_DISABLED`; missing credentials return HTTP 400 `PROVIDER_CONFIG_MISSING`. Restart `bun run dev` after changing `.env.local`.
 
+To configure Beyond Presence, save `API_KEY_BEYOND_PRESENCE` (or `BEYOND_PRESENCE_API_KEY`) in `.env.local`, set `PROVIDER_BEYONDPRESENCE_ENABLED=true`, and set `ACTIVE_AVATAR_PROVIDER=beyondpresence`. After restarting the server, open `http://localhost:3000/api/avatar/beyondpresence/agents`. If the list is empty, first create a Managed Agent in Beyond Presence Studio and configure its avatar, LLM, voice, and prompt there. Then choose its ID from the local endpoint response and set `BEYOND_PRESENCE_AGENT_ID`. The key alone cannot select or create an agent. The launch button requests microphone permission from the customer click and then creates a LiveKit room. Close/Escape/pagehide disconnect LiveKit and stop the local mic track.
+
 ## Rental knowledge
 
 Edit `src/data/easyrent-knowledge.ts` to update vehicle classes, placeholder daily rates, delivery examples, document notes, and the rental process. Replace every development value with approved company information before any customer-facing use. The assistant prompt is assembled in `src/lib/anam-prompt.ts`; it instructs the persona not to invent unsupported prices or terms.
@@ -73,6 +79,9 @@ Edit `src/data/easyrent-knowledge.ts` to update vehicle classes, placeholder dai
 - [ ] `.env.local` contains only the private provider credentials needed for the selected candidate and is not staged.
 - [ ] The page works at desktop and tablet widths; the floating assistant opens the same widget as the main CTA.
 - [ ] Anam microphone permission begins from the customer's click; Simli text chat does not request microphone access.
+- [ ] Beyond Presence key is saved locally, key verification and agent list work, and an existing agent ID is configured before a live room is created.
+- [ ] Beyond Presence video/audio render, microphone works, Mute/Unmute changes the published track, and closing disconnects the local room and microphone. Confirm vendor-side duration in Studio because the public API contract has no documented end-session route.
+- [ ] LiveKit transcript entries appear only if the Managed Agent publishes transcription; otherwise inspect the conversation transcript in Beyond Presence Studio.
 - [ ] The selected provider opens its avatar. For Simli, verify preview rendering and that no microphone permission is requested. Luna text answers work through the question form and chips; voice remains blocked pending a speech backend.
 - [ ] If testing spoken AI answers or interruption/barge-in, provide and validate a separate supported STT/LLM/TTS or realtime conversational backend first.
 - [ ] Closing the bitHuman panel, pressing Escape, navigating away, and unmounting remove the iframe. Parent transcript and provider speaking state are unavailable across the iframe boundary.
@@ -119,9 +128,9 @@ Provider identity: read-only API verification found the saved Lukas agent uses `
 
 Studio voice QA: lint, TypeScript and build passed; localhost session route returned HTTP 200 with Studio mode and an ephemeral token. A browser with synthetic microphone permission rendered the 768×768 avatar, attached one remote audio track (`paused=false`, media readyState 4), and received the configured Indonesian greeting in live captions. Mute changed the button to Unmute while remote audio remained playing; closing removed the dialog and cleared both media elements. The named QA browser was closed. Physical speaker quality, natural spoken answers, interruption, and duplex remain manual acceptance items; a synthetic microphone does not verify those.
 
-## Candidate 4/4: Hedra capability assessment
+## Hedra asynchronous-video assessment (historical)
 
-Open **Lihat evaluasi 4/4** in the homepage benchmark bar, independently of the currently active provider. `GET /api/avatar/hedra/assessment` returns public capability/setup flags, never credentials. Selecting Hedra through the existing server guard yields `400 PROVIDER_CONFIG_MISSING` when `HEDRA_API_KEY` is absent, and `501 PROVIDER_CAPABILITY_UNSUPPORTED` when credentials are configured: the verified Hedra Avatar contract creates asynchronous image/audio-to-video jobs, rather than a verified live voice session. Disabled providers still return 403.
+The historical `GET /api/avatar/hedra/assessment` route returns public capability/setup flags, never credentials. Hedra is no longer part of the active provider registry: its verified Avatar contract creates asynchronous image/audio-to-video jobs rather than a verified live voice session. Disabled providers still return 403.
 
 Official sources checked on 2026-12-23:
 - https://api.hedra.com/v3/models/hedra-avatar
@@ -133,7 +142,7 @@ For a separate generated-video test, create a Hedra v3 key in its console and st
 
 The feature branch starts from updated main and carries the later Simli Studio voice fixes that were not included in the initial merged Simli PR. Existing provider credentials and active Simli setup are retained.
 
-Hedra assessment QA: lint, typecheck and build passed; provider status HTTP 200 reported four candidates and Simli still selected; assessment HTTP 200 reported missing key and generation untested; disabled Anam HTTP 403. Hedra route checks returned 403 disabled, 400 naming HEDRA_API_KEY when missing, and 501 for unsupported live capability with a synthetic configuration (no vendor call). Browser opened and closed the assessment panel, displayed the blocker/setup instructions and created zero media elements. QA browser closed.
+Hedra assessment QA: lint, typecheck and build passed; provider status HTTP 200 reported four candidates and Simli still selected; assessment HTTP 200 reported missing key and generation untested; disabled Anam HTTP 403. Hedra route checks returned 403 disabled, 400 naming HEDRA_API_KEY when missing, and 501 for unsupported live capability with a synthetic configuration (no vendor call). Browser opened and closed the assessment panel, displayed the blocker/setup instructions and created zero media elements. QA browser closed. The later Beyond Presence implementation replaces Hedra in the active four-candidate matrix; the Hedra assessment route and assets remain for historical comparison.
 
 ### Ayu image/audio trial (2026-12-23)
 
@@ -142,3 +151,13 @@ The user supplied Ayu's cartoon reference and a 7.42-second mono MP3 (24 kHz). L
 Fund the API wallet at https://www.hedra.com/develop/billing before requesting another submission. This task did not fund the account. Upload URLs expire; re-upload the original local files before retrying if necessary. Signed URLs, credentials, and raw provider responses remain in ignored local task state and are never committed. The localhost panel never automatically submits or retries jobs.
 
 QA preview Ayu: image loaded, MP3 duration 7.42s and browser playback state playing; billing blocker visible, zero video elements. Lint, TypeScript and build pass. Actual speaker perception/output lip-sync are not claimed. Named QA browser closed.
+
+## Candidate 4/4: Beyond Presence Managed Agent
+
+Official docs verified `GET /v1/auth/verify`, `GET /v1/agents`, and `POST /v1/livekit-rooms`. Live room creation requires a server-side API key and existing `agent_id`; the response supplies a LiveKit URL and room token. Browser connects using `livekit-client@2.26.3`. The adapter validates the response shape and only returns the short-lived LiveKit credentials required by the browser. Error responses never include raw vendor bodies.
+
+The local widget requests microphone permission from the customer click, attaches remote video/audio, listens for LiveKit transcription events when published by the agent, offers mic mute and stops local media/disconnects the room on close, Escape, pagehide, and unmount. Beyond Presence does not document a delete/end-session API in its public OpenAPI contract; vendor-side termination and billing duration therefore require confirmation in Studio and depend on agent session limits.
+
+**PASS key validation:** official `GET /v1/auth/verify` returned HTTP 204. Official `GET /v1/agents?limit=50` returned HTTP 200 with an empty list. No key or agent details were logged. **BLOCKED session:** there is no existing Managed Agent and `BEYOND_PRESENCE_AGENT_ID` is not configured; the local session route returns HTTP 400 `PROVIDER_CONFIG_MISSING` naming only that missing variable. No live room was created and no credits were consumed.
+
+**NOT TESTED:** live room creation, browser media render, microphone permission, duplex voice, transcript delivery, lip-sync, latency, and vendor-side session cleanup. Keep the Hedra async video assessment and Ayu source assets as historical comparison material, not as a live candidate.

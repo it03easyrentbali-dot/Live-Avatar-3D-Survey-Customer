@@ -3,6 +3,7 @@ import type { AvatarProviderId, AvatarProviderSummary } from "@/lib/providers/ty
 type ProviderDefinition = Omit<AvatarProviderSummary, "enabled" | "ready"> & {
   envEnabled: string;
   credentials: string[];
+  credentialAliases?: Record<string, string[]>;
 };
 
 export const providerDefinitions: ProviderDefinition[] = [
@@ -29,6 +30,7 @@ export const providerDefinitions: ProviderDefinition[] = [
     state: "active",
     envEnabled: "PROVIDER_SIMLI_ENABLED",
     credentials: ["SIMLI_API_KEY", "SIMLI_FACE_ID"],
+    credentialAliases: { SIMLI_FACE_ID: ["FACE_ID_SIMLI"] },
   },
   {
     id: "hedra",
@@ -53,8 +55,14 @@ export function isProviderEnabled(provider: AvatarProviderId): boolean {
 }
 
 export function providerCredentialsReady(provider: AvatarProviderId): boolean {
+  if (provider === "simli" && process.env.SIMLI_SESSION_MODE === "studio") {
+    return Boolean(process.env.SIMLI_API_KEY?.trim() && process.env.SIMLI_AGENT_ID?.trim());
+  }
   const definition = providerDefinitions.find((candidate) => candidate.id === provider);
-  return Boolean(definition && definition.credentials.every((name) => process.env[name]?.trim()));
+  return Boolean(definition && definition.credentials.every((name) => {
+    const names = [name, ...(definition.credentialAliases?.[name] ?? [])];
+    return names.some((candidate) => process.env[candidate]?.trim());
+  }));
 }
 
 export function canRunProvider(provider: AvatarProviderId): boolean {

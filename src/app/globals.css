@@ -167,6 +167,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #d5805f; outline-offs
 .avatar-video-frame { position: relative; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; background: #172924; border-radius: 4px; }
 .avatar-video-frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #172924; }
 .avatar-video-frame audio { display: none; }
+.audio-retry-button { margin-top: 8px; border: 1px solid rgba(151, 63, 46, .35); border-radius: 4px; background: #fff; color: #973f2e; padding: 7px 10px; font-size: 11px; cursor: pointer; }
 .avatar-video-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #fff; background: #1d342e; pointer-events: none; }
 .avatar-placeholder-orbit { width: 62px; height: 62px; display: grid; place-items: center; color: #e0efac; border: 1px solid rgba(226,239,183,.38); border-radius: 50%; }
 .avatar-video-placeholder p { margin: 5px 0 0; font-family: var(--serif); font-size: 21px; }
@@ -357,3 +358,10 @@ button:focus-visible, a:focus-visible { outline: 3px solid #d5805f; outline-offs
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.luna-message { padding: 12px; border-bottom: 1px solid #e2e8e1; font-size: 12px; line-height: 1.65; }
+.luna-message p { white-space: pre-wrap; margin: 5px 0 0; }
+.luna-form { display: flex; gap: 8px; margin: 10px 0; }
+.luna-form input { min-width: 0; flex: 1; padding: 10px; border: 1px solid #ccd7cd; border-radius: 4px; font-size: 12px; }
+.luna-form button { padding: 8px 12px; background: #224638; color: white; border: 0; border-radius: 4px; }
+.luna-form button:disabled, .suggestion-chip:disabled { opacity: .55; cursor: wait; }

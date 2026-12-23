@@ -81,7 +81,7 @@ export default function Home() {
       return;
     }
     setAvatarProvider(activeProvider);
-    if (activeProvider === "anam" || activeProvider === "simli") {
+    if (activeProvider === "anam") {
       const request = navigator.mediaDevices?.getUserMedia
         ? navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
         : Promise.reject(new Error("Browser ini belum menyediakan akses mikrofon. Gunakan browser versi terbaru."));
@@ -206,7 +206,7 @@ export default function Home() {
       {launchError ? <div className="launch-error" role="alert">{launchError}</div> : null}
       {avatarOpen && avatarProvider === "anam" && micRequest ? <EasyRentAvatarWidget initialMicRequest={micRequest} onClose={closeAssistant} /> : null}
       {avatarOpen && avatarProvider === "bithuman" ? <EasyRentBitHumanWidget onClose={closeAssistant} /> : null}
-      {avatarOpen && avatarProvider === "simli" && micRequest ? <EasyRentSimliWidget initialMicRequest={micRequest} onClose={closeAssistant} /> : null}
+      {avatarOpen && avatarProvider === "simli" ? <EasyRentSimliWidget onClose={closeAssistant} /> : null}
     </main>
   );
 }

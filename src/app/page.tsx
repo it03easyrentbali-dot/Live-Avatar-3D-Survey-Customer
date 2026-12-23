@@ -23,7 +23,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { EasyRentAvatarWidget } from "@/components/avatar/EasyRentAvatarWidget";
 import { EasyRentBitHumanWidget } from "@/components/avatar/EasyRentBitHumanWidget";
-import { EasyRentHedraAssessment } from "@/components/avatar/EasyRentHedraAssessment";
+import { EasyRentBeyondPresenceWidget } from "@/components/avatar/EasyRentBeyondPresenceWidget";
 import { EasyRentSimliWidget } from "@/components/avatar/EasyRentSimliWidget";
 import type { AvatarProviderId } from "@/lib/providers/types";
 
@@ -31,7 +31,7 @@ const providerNames: Record<AvatarProviderId, string> = {
   anam: "Anam AI",
   bithuman: "bitHuman · Kadek",
   simli: "Simli · Realistic Male",
-  hedra: "Hedra",
+  beyondpresence: "Beyond Presence",
 };
 
 const fleet = [
@@ -42,8 +42,6 @@ const fleet = [
 ];
 
 export default function Home() {
-  const [hedraAssessmentOpen, setHedraAssessmentOpen] = useState(false);
-  const closeHedraAssessment = useCallback(() => setHedraAssessmentOpen(false), []);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [micRequest, setMicRequest] = useState<Promise<MediaStream> | null>(null);
@@ -79,8 +77,8 @@ export default function Home() {
       setLaunchError("Provider aktif belum dipilih di .env.local.");
       return;
     }
-    if (activeProvider === "hedra") {
-      setHedraAssessmentOpen(true);
+    if (activeProvider === "beyondpresence" && !activeProviderReady) {
+      setLaunchError("Beyond Presence perlu API_KEY_BEYOND_PRESENCE dan BEYOND_PRESENCE_AGENT_ID di .env.local. Salin agent ID dari daftar /api/avatar/beyondpresence/agents setelah key disimpan.");
       return;
     }
     if (!activeProviderReady) {
@@ -88,7 +86,7 @@ export default function Home() {
       return;
     }
     setAvatarProvider(activeProvider);
-    if (activeProvider === "anam") {
+    if (activeProvider === "anam" || activeProvider === "beyondpresence") {
       const request = navigator.mediaDevices?.getUserMedia
         ? navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
         : Promise.reject(new Error("Browser ini belum menyediakan akses mikrofon. Gunakan browser versi terbaru."));
@@ -157,7 +155,7 @@ export default function Home() {
             <span className="route-note-arrow"><ArrowUpRight size={17} aria-hidden="true" /></span>
           </div>
         </div>
-        <div className="benchmark-status-bar" aria-label="Status benchmark avatar"><span className="benchmark-count">4/4</span><span><strong>Benchmark 4 kandidat</strong><small>Evaluasi · penerimaan live terpisah</small></span><span className="benchmark-divider" /><span><strong>Runtime lokal</strong><small>{activeProvider ? providerNames[activeProvider] : "Provider belum dipilih"}</small></span><span className="benchmark-divider" /><span><strong>Hedra</strong><small>Live duplex belum terverifikasi</small><button className="hedra-evaluation-button" type="button" onClick={() => setHedraAssessmentOpen(true)}>Lihat evaluasi 4/4</button></span></div>
+        <div className="benchmark-status-bar" aria-label="Status benchmark avatar"><span className="benchmark-count">4/4</span><span><strong>Benchmark 4 kandidat</strong><small>Evaluasi · penerimaan live terpisah</small></span><span className="benchmark-divider" /><span><strong>Runtime lokal</strong><small>{activeProvider ? providerNames[activeProvider] : "Provider belum dipilih"}</small></span><span className="benchmark-divider" /><span><strong>Beyond Presence</strong><small>Managed Agent · sesi LiveKit</small><button className="benchmark-action-button" type="button" onClick={openAssistant}>Coba kandidat 4/4</button></span></div>
         <div className="hero-bottom-line"><span>01 — 04</span><span>Jelajah tanpa terburu-buru</span><span>BALI, INDONESIA</span></div>
       </section>
 
@@ -210,11 +208,11 @@ export default function Home() {
       <button className="floating-assistant" type="button" onClick={openAssistant} aria-label="Buka Asisten Easy Rent">
         <span className="floating-avatar-icon"><Headphones size={21} aria-hidden="true" /></span><span className="floating-text">Tanya asisten</span><span className="floating-pulse" />
       </button>
-      {hedraAssessmentOpen ? <EasyRentHedraAssessment onClose={closeHedraAssessment} /> : null}
       {launchError ? <div className="launch-error" role="alert">{launchError}</div> : null}
       {avatarOpen && avatarProvider === "anam" && micRequest ? <EasyRentAvatarWidget initialMicRequest={micRequest} onClose={closeAssistant} /> : null}
       {avatarOpen && avatarProvider === "bithuman" ? <EasyRentBitHumanWidget onClose={closeAssistant} /> : null}
       {avatarOpen && avatarProvider === "simli" ? <EasyRentSimliWidget onClose={closeAssistant} /> : null}
+      {avatarOpen && avatarProvider === "beyondpresence" && micRequest ? <EasyRentBeyondPresenceWidget initialMicRequest={micRequest} onClose={closeAssistant} /> : null}
     </main>
   );
 }

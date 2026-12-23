@@ -4,7 +4,7 @@
 
 Sandbox ini membandingkan empat kandidat avatar suara dalam satu aplikasi lokal. Semua kandidat memakai skenario rental Easy Rent yang sama. Ini eksperimen development lokal, tidak terhubung ke database atau website produksi, dan tidak di-deploy.
 
-**Cakupan evaluasi: 4/4; penerimaan live terpisah.** Anam AI dan bitHuman Kadek tetap tersedia; adapter dan renderer Simli Realistic Male kini menjadi kandidat aktif. Hedra telah dievaluasi dari kontrak resmi; live duplex belum terverifikasi dan generasi video belum diuji. Progres ini menghitung integrasi kandidat, bukan berarti penerimaan live Simli telah lolos. Koneksi model custom `EasyRent Luna` di Anam Lab dan token route Anam pernah berhasil; uji audio/WebRTC Anam penuh di browser tetap perlu dilakukan manual.
+**Cakupan evaluasi: 4/4; penerimaan live terpisah.** Anam AI, bitHuman Kadek, dan Simli Lukas dipertahankan. Beyond Presence menjadi kandidat live keempat. Hedra dipindahkan ke catatan assessment video asinkron terpisah; tidak dihitung sebagai kandidat live. Progres 4/4 berarti kandidat tercakup, bukan bahwa seluruh penerimaan live lulus.
 
 ## Matriks kandidat
 
@@ -13,7 +13,7 @@ Sandbox ini membandingkan empat kandidat avatar suara dalam satu aplikasi lokal.
 | 1 | Anam AI | Realistis, perempuan | Done / standby | SDK resmi dipertahankan. Aktifkan melalui guard untuk melanjutkan uji browser. |
 | 2 | bitHuman — Kadek, Expression 2 | Kartun 3D, cowok | Done — standby | Embed token resmi dan widget lokal. Transcript dan status mic lintas-origin tidak tersedia di parent. Live browser acceptance belum stabil. |
 | 3 | Simli — Realistic Male (Lukas) | Realistis, cowok | Retained; Studio voice tersedia | Agent Studio tersimpan berhasil merender video/audio sapaan pada QA sintetis; model native Studio berbeda identitas dari gateway Luna perusahaan. |
-| 4 | Hedra | Target kartun perempuan; asset belum dibuat | Evaluated — 4/4; live BLOCKED | API hedra-avatar terverifikasi berupa job video asinkron. API key/media belum tersedia, generasi belum diuji. |
+| 4 | Beyond Presence Managed Agent | Avatar sesuai agent yang dipilih di Studio | Implemented; account/live QA BLOCKED | API key tidak terlihat pada `.env.local` tersimpan dan agent ID belum dikonfigurasi. Tidak ada sesi vendor dibuat. |
 
 LemonSlice tidak dipilih karena akses uji API gratis tidak tersedia untuk eksperimen ini dan penggunaan berbayar perlu dinilai terpisah. D-ID dilewati karena pendekatan animasi generasi lama kurang sesuai untuk benchmark percakapan live duplex.
 
@@ -45,7 +45,7 @@ Untuk bitHuman, transcript/status suara di parent tidak tersedia; catatan QA har
 
 ## Scorecard
 
-| Kriteria (skala 1–5) | Anam | bitHuman | Simli | Hedra |
+| Kriteria (skala 1–5) | Anam | bitHuman | Simli | Beyond Presence |
 |---|---:|---:|---:|---:|
 | Kualitas visual | _/5 | _/5 | _/5 | _/5 |
 | Lip-sync Bahasa Indonesia | _/5 | _/5 | _/5 | _/5 |
@@ -114,7 +114,7 @@ Mode `SIMLI_SESSION_MODE=studio` memakai agent Lukas dari Studio (agent ID dari 
 
 **PASS Studio voice localhost QA:** lint/typecheck/build; session API HTTP 200; browser dengan mikrofon sintetis menampilkan Lukas 768×768, satu track audio remote terpasang dan diputar (readyState 4), caption sapaan Indonesia diterima. Mute mengubah kontrol ke Unmute tanpa menghentikan audio remote. Close menghapus dialog serta srcObject video/audio. Browser QA ditutup. **NOT TESTED:** kualitas speaker fisik, pertanyaan suara natural, interupsi dan duplex.
 
-## Kandidat 4/4 — Hedra (2026-12-23)
+## Hedra — assessment video asinkron (riwayat kandidat 4/4 awal, 2026-12-23)
 
 **PASS riset:** GET model publik `https://api.hedra.com/v3/models/hedra-avatar` dan `/openapi.json` HTTP 200. Schema membutuhkan start_image, audio, prompt, aspect_ratio, resolution. Dokumentasi `https://www.hedra.com/docs/pages/developer/v3/model-jobs` menjelaskan submit job, antrean, polling dan download video. SSE job adalah update status/log, bukan stream percakapan WebRTC.
 
@@ -135,3 +135,25 @@ Mode `SIMLI_SESSION_MODE=studio` memakai agent Lukas dari Studio (agent ID dari 
 **Langkah berikut:** pengguna mendanai wallet API Hedra, kemudian minta ulang satu job; re-upload input bila URL sementara sudah kedaluwarsa. Pemutar lokal hanya menampilkan gambar/audio input, tidak mengklaim video generasi.
 
 QA preview Ayu: image loaded, MP3 duration 7.42s and browser playback state playing; billing blocker visible, zero video elements. Lint, TypeScript and build pass. Actual speaker perception/output lip-sync are not claimed. Named QA browser closed.
+
+## Kandidat live 4/4 — Beyond Presence (2026-12-23)
+
+### PASS — kontrak dan implementasi
+
+- Dokumentasi resmi mengonfirmasi `GET /v1/auth/verify`, `GET /v1/agents`, dan `POST /v1/livekit-rooms`. OpenAPI publik hanya mendokumentasikan pembuatan room; tidak ada operasi delete/end conversation di schema yang diperiksa.
+- `POST /v1/livekit-rooms` memerlukan `agent_id`; respons menyediakan `livekit_url` dan `livekit_token` untuk client LiveKit.
+- Adapter route berjalan server-side, menerima key dari `BEYOND_PRESENCE_API_KEY` atau alias lokal `API_KEY_BEYOND_PRESENCE`, dan hanya mengirim detail room ephemeral yang diperlukan kepada browser. Daftar agent lokal membatasi respons ke id, nama, avatar ID, dan bahasa; system prompt tidak dikirim.
+- Renderer menggunakan `livekit-client` langsung, memulai izin mic dari tindakan pengguna, dan melakukan disconnect serta stop track lokal saat panel ditutup/unmount/pagehide. Transcript diproses hanya bila agent menerbitkan event LiveKit.
+
+### BLOCKED — akun dan sesi nyata
+
+- Pada saat implementasi, `API_KEY_BEYOND_PRESENCE` tidak ditemukan dalam `.env.local` tersimpan; nama variabel yang dimaksud hanya terlihat pada screenshot editor dengan indikator unsaved. Tidak ada request verifikasi API key atau daftar agent yang dikirim.
+- `BEYOND_PRESENCE_AGENT_ID` juga belum tersedia. API key saja tidak cukup untuk membuat room; perlu ID dari agent yang sudah ada di Beyond Presence Studio.
+- Tidak ada sesi dibuat dan tidak ada kredit vendor dikonsumsi.
+
+### NOT TESTED
+
+- Verifikasi key, pemuatan daftar agent, LiveKit room, video/audio browser, izin mikrofon, percakapan duplex, transcript, lip-sync, latency, dan durasi billing vendor.
+- `room.disconnect()` membersihkan koneksi client dan track lokal, namun tidak membuktikan sesi backend langsung berakhir. Batas sesi agent dan perilaku billing harus dicek di Studio karena API resmi tidak mendokumentasikan endpoint end-session.
+
+Setelah key tersimpan, jalankan server lokal lalu buka `/api/avatar/beyondpresence/agents` untuk memilih agent ID. Tambahkan ID sebagai `BEYOND_PRESENCE_AGENT_ID`, aktifkan provider lewat `ACTIVE_AVATAR_PROVIDER=beyondpresence` dan `PROVIDER_BEYONDPRESENCE_ENABLED=true`, lalu restart server. Jangan mengirim key atau token ke browser melalui env client maupun dokumentasi.

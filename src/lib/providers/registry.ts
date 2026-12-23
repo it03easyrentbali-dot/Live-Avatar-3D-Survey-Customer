@@ -33,16 +33,17 @@ export const providerDefinitions: ProviderDefinition[] = [
     credentialAliases: { SIMLI_FACE_ID: ["FACE_ID_SIMLI"] },
   },
   {
-    id: "hedra",
-    name: "Hedra",
-    description: "Kartun 3D cewek · Kandidat 4/4",
+    id: "beyondpresence",
+    name: "Beyond Presence",
+    description: "Managed live agent · Kandidat 4/4",
     state: "active",
-    envEnabled: "PROVIDER_HEDRA_ENABLED",
-    credentials: ["HEDRA_API_KEY"],
+    envEnabled: "PROVIDER_BEYONDPRESENCE_ENABLED",
+    credentials: ["BEYOND_PRESENCE_API_KEY", "BEYOND_PRESENCE_AGENT_ID"],
+    credentialAliases: { BEYOND_PRESENCE_API_KEY: ["API_KEY_BEYOND_PRESENCE"] },
   },
 ];
 
-const providerIds = new Set<AvatarProviderId>(["anam", "bithuman", "simli", "hedra"]);
+const providerIds = new Set<AvatarProviderId>(["anam", "bithuman", "simli", "beyondpresence"]);
 
 export function getActiveAvatarProvider(): AvatarProviderId | null {
   const provider = process.env.ACTIVE_AVATAR_PROVIDER?.trim().toLowerCase() as AvatarProviderId | undefined;

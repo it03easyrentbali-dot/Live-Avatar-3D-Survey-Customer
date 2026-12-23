@@ -4,7 +4,7 @@
 
 Sandbox ini membandingkan empat kandidat avatar suara dalam satu aplikasi lokal. Semua kandidat memakai skenario rental Easy Rent yang sama. Ini eksperimen development lokal, tidak terhubung ke database atau website produksi, dan tidak di-deploy.
 
-**Progres implementasi: 3/4.** Anam AI dan bitHuman Kadek tetap tersedia; adapter dan renderer Simli Realistic Male kini menjadi kandidat aktif. Hedra masih pending. Progres ini menghitung integrasi kandidat, bukan berarti penerimaan live Simli telah lolos. Koneksi model custom `EasyRent Luna` di Anam Lab dan token route Anam pernah berhasil; uji audio/WebRTC Anam penuh di browser tetap perlu dilakukan manual.
+**Cakupan evaluasi: 4/4; penerimaan live terpisah.** Anam AI dan bitHuman Kadek tetap tersedia; adapter dan renderer Simli Realistic Male kini menjadi kandidat aktif. Hedra telah dievaluasi dari kontrak resmi; live duplex belum terverifikasi dan generasi video belum diuji. Progres ini menghitung integrasi kandidat, bukan berarti penerimaan live Simli telah lolos. Koneksi model custom `EasyRent Luna` di Anam Lab dan token route Anam pernah berhasil; uji audio/WebRTC Anam penuh di browser tetap perlu dilakukan manual.
 
 ## Matriks kandidat
 
@@ -12,8 +12,8 @@ Sandbox ini membandingkan empat kandidat avatar suara dalam satu aplikasi lokal.
 |---|---|---|---|---|
 | 1 | Anam AI | Realistis, perempuan | Done / standby | SDK resmi dipertahankan. Aktifkan melalui guard untuk melanjutkan uji browser. |
 | 2 | bitHuman — Kadek, Expression 2 | Kartun 3D, cowok | Done — standby | Embed token resmi dan widget lokal. Transcript dan status mic lintas-origin tidak tersedia di parent. Live browser acceptance belum stabil. |
-| 3 | Simli — Realistic Male (Lukas) | Realistis, cowok | Active — 3/4; Luna text terintegrasi, suara pending | Renderer LiveKit dan token server tersedia. Luna memakai Responses API server-side; mikrofon tidak diteruskan ke avatar. TTS/STT belum tersedia. |
-| 4 | Hedra | Kartun 3D, cewek | Pending — 4/4 | Belum ada adapter atau kredensial yang disiapkan. |
+| 3 | Simli — Realistic Male (Lukas) | Realistis, cowok | Retained; Studio voice tersedia | Agent Studio tersimpan berhasil merender video/audio sapaan pada QA sintetis; model native Studio berbeda identitas dari gateway Luna perusahaan. |
+| 4 | Hedra | Target kartun perempuan; asset belum dibuat | Evaluated — 4/4; live BLOCKED | API hedra-avatar terverifikasi berupa job video asinkron. API key/media belum tersedia, generasi belum diuji. |
 
 LemonSlice tidak dipilih karena akses uji API gratis tidak tersedia untuk eksperimen ini dan penggunaan berbayar perlu dinilai terpisah. D-ID dilewati karena pendekatan animasi generasi lama kurang sesuai untuk benchmark percakapan live duplex.
 
@@ -113,3 +113,25 @@ Mode `SIMLI_SESSION_MODE=studio` memakai agent Lukas dari Studio (agent ID dari 
 **Risiko kompatibilitas:** jalur Auto deprecated di dokumentasi resmi tetapi masih dipakai Studio; adapter diisolasi dan dipakai hanya untuk benchmark localhost ini. Protokol diverifikasi dari source frontend publik Studio dan dokumentasi token resmi.
 
 **PASS Studio voice localhost QA:** lint/typecheck/build; session API HTTP 200; browser dengan mikrofon sintetis menampilkan Lukas 768×768, satu track audio remote terpasang dan diputar (readyState 4), caption sapaan Indonesia diterima. Mute mengubah kontrol ke Unmute tanpa menghentikan audio remote. Close menghapus dialog serta srcObject video/audio. Browser QA ditutup. **NOT TESTED:** kualitas speaker fisik, pertanyaan suara natural, interupsi dan duplex.
+
+## Kandidat 4/4 — Hedra (2026-12-23)
+
+**PASS riset:** GET model publik `https://api.hedra.com/v3/models/hedra-avatar` dan `/openapi.json` HTTP 200. Schema membutuhkan start_image, audio, prompt, aspect_ratio, resolution. Dokumentasi `https://www.hedra.com/docs/pages/developer/v3/model-jobs` menjelaskan submit job, antrean, polling dan download video. SSE job adalah update status/log, bukan stream percakapan WebRTC.
+
+**IMPLEMENTED:** adapter capability response, endpoint assessment publik tanpa secret, panel setup terpisah, status cakupan 4/4 dan error guard yang benar. Simli tetap provider runtime lokal; tidak menghapus ketiga kandidat lain.
+
+**BLOCKED:** kredensial Hedra tidak tersedia; asset kartun perempuan/audio belum disiapkan; belum ditemukan kontrak live duplex resmi yang bisa diverifikasi. **NOT TESTED:** generasi Hedra, kualitas visual, lip-sync Bahasa Indonesia, responsivitas real, suara, barge-in. Tidak ada skor/meter latensi atau klaim lulus. Tidak ada job generasi berbayar dijalankan.
+
+**Langkah tim:** buat key v3 lewat console Hedra, simpan HEDRA_API_KEY hanya di .env.local; siapkan gambar/audio berizin untuk uji video terpisah. Konfirmasi akses produk/API realtime dengan Hedra bila diwajibkan untuk benchmark live. Sampai ada kontrak tersebut, Hedra tidak dapat disamakan dengan agent live. Referensi auth: https://www.hedra.com/docs/pages/developer/v3/authentication .
+
+**PASS verifikasi lokal 4/4:** lint/typecheck/build; GET provider/status dan assessment HTTP 200; runtime tetap Simli; route legacy Anam 403; guard Hedra 403 nonaktif, 400 key kosong, 501 capability live dengan konfigurasi sintetis tanpa request vendor. Browser membuka panel setup/BLOCKED dan menutupnya; tidak ada media element atau job vendor yang dibuat. Browser QA ditutup.
+
+### Uji asset Ayu dengan MP3 pengguna (2026-12-23)
+
+**PASS persiapan:** gambar Ayu dan MP3 7,42 detik (mono, 24 kHz) tersedia; kedua upload Hedra HTTP 201. Estimasi API satu video 540p, 3:4 adalah US$0,185715. Preview input gambar dan MP3 disediakan di panel localhost.
+
+**BLOCKED generasi:** satu submit ditolak HTTP 402 `INSUFFICIENT_BALANCE`; saldo API saat request US$0, biaya yang diperlukan US$0,185715. Tidak ada job dibuat atau hasil video diterima. Tidak ada retry otomatis atau pengisian saldo. **NOT TESTED:** output video, lip-sync, ekspresi hasil generasi. Live duplex tetap belum terverifikasi.
+
+**Langkah berikut:** pengguna mendanai wallet API Hedra, kemudian minta ulang satu job; re-upload input bila URL sementara sudah kedaluwarsa. Pemutar lokal hanya menampilkan gambar/audio input, tidak mengklaim video generasi.
+
+QA preview Ayu: image loaded, MP3 duration 7.42s and browser playback state playing; billing blocker visible, zero video elements. Lint, TypeScript and build pass. Actual speaker perception/output lip-sync are not claimed. Named QA browser closed.

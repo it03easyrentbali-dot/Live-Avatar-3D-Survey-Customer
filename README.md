@@ -1,6 +1,6 @@
 # Easy Rent Bali AI Avatar Benchmark
 
-Standalone local benchmark for Easy Rent Bali live avatar candidates. Progress is 3/4: Anam and bitHuman are retained, Simli Realistic Male is the active streaming-avatar candidate, and Hedra is pending.
+Standalone local benchmark for Easy Rent Bali live avatar candidates. Evaluation coverage is 4/4: Anam, bitHuman and Simli are retained; Hedra has a documented capability assessment. This does not mean all four passed live acceptance. Simli remains the configured local voice provider.
 
 ## Architecture
 
@@ -118,3 +118,27 @@ Compatibility note: Simli marks Auto deprecated, although Studio still uses it. 
 Provider identity: read-only API verification found the saved Lukas agent uses `llm_provider=openai`, model label `gpt-6-luna`, and ElevenLabs. It has no custom LLM endpoint, so it is not verified to use the company gateway. The separate text fallback does use `LUNA_API_BASE_URL`. Studio voice follows its saved prompt; the local rental knowledge file is not automatically injected into the saved agent.
 
 Studio voice QA: lint, TypeScript and build passed; localhost session route returned HTTP 200 with Studio mode and an ephemeral token. A browser with synthetic microphone permission rendered the 768×768 avatar, attached one remote audio track (`paused=false`, media readyState 4), and received the configured Indonesian greeting in live captions. Mute changed the button to Unmute while remote audio remained playing; closing removed the dialog and cleared both media elements. The named QA browser was closed. Physical speaker quality, natural spoken answers, interruption, and duplex remain manual acceptance items; a synthetic microphone does not verify those.
+
+## Candidate 4/4: Hedra capability assessment
+
+Open **Lihat evaluasi 4/4** in the homepage benchmark bar, independently of the currently active provider. `GET /api/avatar/hedra/assessment` returns public capability/setup flags, never credentials. Selecting Hedra through the existing server guard yields `400 PROVIDER_CONFIG_MISSING` when `HEDRA_API_KEY` is absent, and `501 PROVIDER_CAPABILITY_UNSUPPORTED` when credentials are configured: the verified Hedra Avatar contract creates asynchronous image/audio-to-video jobs, rather than a verified live voice session. Disabled providers still return 403.
+
+Official sources checked on 2026-12-23:
+- https://api.hedra.com/v3/models/hedra-avatar
+- https://api.hedra.com/v3/models/hedra-avatar/openapi.json
+- https://www.hedra.com/docs/pages/developer/v3/authentication
+- https://www.hedra.com/docs/pages/developer/v3/model-jobs
+
+For a separate generated-video test, create a Hedra v3 key in its console and store only in ignored `.env.local` as `HEDRA_API_KEY`. Direct HTTP v3 uses `Authorization: Key <key_id>:<secret>`. Prepare an authorized cartoon female start image and voice audio, and review the model estimate/API wallet before submitting a paid job. Required model inputs are `start_image`, `audio`, `prompt`, `aspect_ratio`, and `resolution`. No generation was submitted by this assessment; generation, visual quality, lip-sync and voice acceptance remain NOT TESTED. A job-status SSE stream does not establish realtime media or duplex capability.
+
+The feature branch starts from updated main and carries the later Simli Studio voice fixes that were not included in the initial merged Simli PR. Existing provider credentials and active Simli setup are retained.
+
+Hedra assessment QA: lint, typecheck and build passed; provider status HTTP 200 reported four candidates and Simli still selected; assessment HTTP 200 reported missing key and generation untested; disabled Anam HTTP 403. Hedra route checks returned 403 disabled, 400 naming HEDRA_API_KEY when missing, and 501 for unsupported live capability with a synthetic configuration (no vendor call). Browser opened and closed the assessment panel, displayed the blocker/setup instructions and created zero media elements. QA browser closed.
+
+### Ayu image/audio trial (2026-12-23)
+
+The user supplied Ayu's cartoon reference and a 7.42-second mono MP3 (24 kHz). Local reference files are under `public/benchmark/hedra/`; the assessment panel displays the static image and a manually controlled audio player. These are input assets, not generated video. Both inputs were uploaded successfully (HTTP 201). The verified 540p, 3:4 job estimate was US$0.185715. A single submit was refused with HTTP 402 `INSUFFICIENT_BALANCE` (API balance US$0); no job was created. Generation quality and lip-sync remain untested.
+
+Fund the API wallet at https://www.hedra.com/develop/billing before requesting another submission. This task did not fund the account. Upload URLs expire; re-upload the original local files before retrying if necessary. Signed URLs, credentials, and raw provider responses remain in ignored local task state and are never committed. The localhost panel never automatically submits or retries jobs.
+
+QA preview Ayu: image loaded, MP3 duration 7.42s and browser playback state playing; billing blocker visible, zero video elements. Lint, TypeScript and build pass. Actual speaker perception/output lip-sync are not claimed. Named QA browser closed.

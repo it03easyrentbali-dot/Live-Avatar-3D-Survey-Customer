@@ -365,3 +365,14 @@ button:focus-visible, a:focus-visible { outline: 3px solid #d5805f; outline-offs
 .luna-form input { min-width: 0; flex: 1; padding: 10px; border: 1px solid #ccd7cd; border-radius: 4px; font-size: 12px; }
 .luna-form button { padding: 8px 12px; background: #224638; color: white; border: 0; border-radius: 4px; }
 .luna-form button:disabled, .suggestion-chip:disabled { opacity: .55; cursor: wait; }
+
+.hedra-evaluation-button { display: block; margin-top: 5px; padding: 5px 8px; border: 1px solid currentColor; border-radius: 4px; color: inherit; background: transparent; cursor: pointer; font-size: 10px; }
+.hedra-assessment-body { padding: 22px; overflow: auto; color: #30483b; line-height: 1.65; font-size: 14px; }
+.hedra-assessment-body h3 { margin-top: 20px; }
+.hedra-assessment-body a { overflow-wrap: anywhere; text-decoration: underline; }
+.hedra-assessment-status { font-weight: 700; color: #87432b; }
+.hedra-sample { display: flex; align-items: flex-start; gap: 20px; padding: 16px; border: 1px solid #dce6db; border-radius: 6px; }
+.hedra-sample img { width: min(35%, 220px); height: auto; border-radius: 4px; }
+.hedra-sample > div { min-width: 0; flex: 1; }
+.hedra-sample audio { width: 100%; max-width: 380px; }
+@media (max-width: 600px) { .hedra-sample { flex-direction: column; } .hedra-sample img { width: 150px; } }

@@ -16,7 +16,10 @@ export async function POST(request: Request): Promise<Response> {
       : provider === "bithuman"
         ? ["BITHUMAN_API_KEY", "BITHUMAN_AGENT_CODE"]
         : ["SIMLI_API_KEY", "SIMLI_FACE_ID"];
-    const missing = names.filter((name) => !process.env[name]?.trim());
+    const missing = names.filter((name) => {
+      if (name === "SIMLI_FACE_ID" && process.env.FACE_ID_SIMLI?.trim()) return false;
+      return !process.env[name]?.trim();
+    });
     return Response.json({ code: "PROVIDER_CONFIG_MISSING", error: `Konfigurasi provider belum lengkap (${missing.join(", ")}). Isi .env.local lalu mulai ulang server.` }, { status: 400 });
   }
   if (provider === "anam") return createAnamSessionToken();

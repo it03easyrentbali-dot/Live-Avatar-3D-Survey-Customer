@@ -144,22 +144,18 @@ QA preview Ayu: image loaded, MP3 duration 7.42s and browser playback state play
 - The managed-conversation SDK consumes an embed ID and owns microphone permission, consent, LiveKit media, transcript events, and session cleanup.
 - The active provider registry now has four candidates; Protoface replaces Beyond Presence for the cartoon-female slot.
 
-### BLOCKED — embed and live session
+### PASS — localhost and embed smoke
 
-- Current local setup includes Protoface API key and avatar ID variables but no `PROTOFACE_EMBED_ID`.
-- The official managed browser SDK requires an embed ID. The alternative direct API integration requires a LiveKit project and assistant audio pipeline; these are not configured in this Next.js sandbox.
-- No live vendor request was made during this continuation.
-
-### PASS — localhost setup checks
-
-- Homepage returned HTTP 200. `GET /api/avatar/providers` returned HTTP 200 with four candidates, Protoface selected/enabled but `ready=false`, and no secret fields.
-- `POST /api/avatar/session` returned HTTP 400 `PROVIDER_CONFIG_MISSING` naming only `PROTOFACE_EMBED_ID`.
+- Homepage HTTP 200; provider status HTTP 200 reported four candidates with Protoface selected, enabled, ready, and no secret fields. `POST /api/avatar/session` returned HTTP 200 with the configured non-secret embed ID.
+- In named Chromium QA, Protoface embed config and setup returned HTTP 200; conversation creation returned HTTP 201; LiveKit region setup returned HTTP 200.
+- Synthetic microphone permission succeeded and the UI reached `Listening`. Video was 384×512 with 2,085 rendered frames at capture; remote audio element was attached, unpaused, and `readyState=4`. These measurements establish media delivery, not audible speech perception.
+- Mute changed to Unmute and back. Closing the panel removed the dialog, video, and audio elements.
 - `bun run lint`, `bun x tsc --noEmit`, and `bun run build` passed.
 
-### NOT TESTED
+### BLOCKED / NOT TESTED — voice acceptance
 
-- Protoface embed load, microphone, assistant voice, duplex/barge-in, transcript, lip-sync, latency, and vendor billing/session cleanup.
-- No live session was created and no credits were consumed during this implementation.
+- No human speech was supplied. Assistant speech response, audible output, transcript delivery, conversational duplex/barge-in, lip-sync to an answer, and real microphone quality remain unverified.
+- Synthetic microphone permission validates setup only. Client media cleanup passed; vendor-side billing/session termination was not independently verified.
 
 ### Beyond Presence alternative (historical)
 

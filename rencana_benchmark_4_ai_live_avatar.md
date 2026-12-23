@@ -13,7 +13,7 @@ Sandbox ini membandingkan empat kandidat avatar suara dalam satu aplikasi lokal.
 | 1 | Anam AI | Realistis, perempuan | Done / standby | SDK resmi dipertahankan. Aktifkan melalui guard untuk melanjutkan uji browser. |
 | 2 | bitHuman — Kadek, Expression 2 | Kartun 3D, cowok | Done — standby | Embed token resmi dan widget lokal. Transcript dan status mic lintas-origin tidak tersedia di parent. Live browser acceptance belum stabil. |
 | 3 | Simli — Realistic Male (Lukas) | Realistis, cowok | Retained; Studio voice tersedia | Agent Studio tersimpan berhasil merender video/audio sapaan pada QA sintetis; model native Studio berbeda identitas dari gateway Luna perusahaan. |
-| 4 | Beyond Presence Managed Agent | Avatar sesuai agent yang dipilih di Studio | Implemented; account/live QA BLOCKED | API key tidak terlihat pada `.env.local` tersimpan dan agent ID belum dikonfigurasi. Tidak ada sesi vendor dibuat. |
+| 4 | Beyond Presence Managed Agent | Avatar sesuai agent yang dipilih di Studio | Key PASS; live QA BLOCKED | Key valid (HTTP 204), tetapi daftar agent kosong (HTTP 200); agent ID belum ada. Tidak ada sesi vendor dibuat. |
 
 LemonSlice tidak dipilih karena akses uji API gratis tidak tersedia untuk eksperimen ini dan penggunaan berbayar perlu dinilai terpisah. D-ID dilewati karena pendekatan animasi generasi lama kurang sesuai untuk benchmark percakapan live duplex.
 
@@ -145,10 +145,14 @@ QA preview Ayu: image loaded, MP3 duration 7.42s and browser playback state play
 - Adapter route berjalan server-side, menerima key dari `BEYOND_PRESENCE_API_KEY` atau alias lokal `API_KEY_BEYOND_PRESENCE`, dan hanya mengirim detail room ephemeral yang diperlukan kepada browser. Daftar agent lokal membatasi respons ke id, nama, avatar ID, dan bahasa; system prompt tidak dikirim.
 - Renderer menggunakan `livekit-client` langsung, memulai izin mic dari tindakan pengguna, dan melakukan disconnect serta stop track lokal saat panel ditutup/unmount/pagehide. Transcript diproses hanya bila agent menerbitkan event LiveKit.
 
-### BLOCKED — akun dan sesi nyata
+### PASS — validasi key
 
-- Pada saat implementasi, `API_KEY_BEYOND_PRESENCE` tidak ditemukan dalam `.env.local` tersimpan; nama variabel yang dimaksud hanya terlihat pada screenshot editor dengan indikator unsaved. Tidak ada request verifikasi API key atau daftar agent yang dikirim.
-- `BEYOND_PRESENCE_AGENT_ID` juga belum tersedia. API key saja tidak cukup untuk membuat room; perlu ID dari agent yang sudah ada di Beyond Presence Studio.
+- Key lokal yang tersimpan diterima endpoint resmi `GET /v1/auth/verify` (HTTP 204).
+- `GET /v1/agents?limit=50` mengembalikan HTTP 200 dengan daftar agent kosong. Tidak ada prompt atau data sensitif yang dicatat.
+
+### BLOCKED — agent dan sesi nyata
+
+- `BEYOND_PRESENCE_AGENT_ID` belum tersedia dan akun belum mempunyai Managed Agent. API key saja tidak cukup untuk membuat room.
 - Tidak ada sesi dibuat dan tidak ada kredit vendor dikonsumsi.
 
 ### NOT TESTED
@@ -156,4 +160,4 @@ QA preview Ayu: image loaded, MP3 duration 7.42s and browser playback state play
 - Verifikasi key, pemuatan daftar agent, LiveKit room, video/audio browser, izin mikrofon, percakapan duplex, transcript, lip-sync, latency, dan durasi billing vendor.
 - `room.disconnect()` membersihkan koneksi client dan track lokal, namun tidak membuktikan sesi backend langsung berakhir. Batas sesi agent dan perilaku billing harus dicek di Studio karena API resmi tidak mendokumentasikan endpoint end-session.
 
-Setelah key tersimpan, jalankan server lokal lalu buka `/api/avatar/beyondpresence/agents` untuk memilih agent ID. Tambahkan ID sebagai `BEYOND_PRESENCE_AGENT_ID`, aktifkan provider lewat `ACTIVE_AVATAR_PROVIDER=beyondpresence` dan `PROVIDER_BEYONDPRESENCE_ENABLED=true`, lalu restart server. Jangan mengirim key atau token ke browser melalui env client maupun dokumentasi.
+Buat Managed Agent di Beyond Presence Studio terlebih dahulu dan pilih avatar, LLM, voice, serta prompt. Setelah agent tersedia, buka `/api/avatar/beyondpresence/agents`, pilih ID, lalu tambahkan sebagai `BEYOND_PRESENCE_AGENT_ID`. Aktifkan provider lewat `ACTIVE_AVATAR_PROVIDER=beyondpresence` dan `PROVIDER_BEYONDPRESENCE_ENABLED=true`, lalu restart server. Jangan mengirim key atau token ke browser melalui env client maupun dokumentasi.

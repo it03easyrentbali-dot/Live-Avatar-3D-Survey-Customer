@@ -3,6 +3,7 @@
 import { Check, LoaderCircle, Mic, MicOff, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SimliClient } from "simli-client";
+import { guardSimliAudioSocket } from "@/lib/simli-audio-guard";
 
 type Status = "connecting" | "listening" | "speaking" | "error";
 type Props = { initialMicRequest: Promise<MediaStream>; onClose: () => void };
@@ -90,7 +91,10 @@ export function EasyRentSimliWidget({ initialMicRequest, onClose }: Props) {
       simli.on("silent", () => { if (!cancelled) setStatus("listening"); });
       simli.on("error", () => { if (!cancelled) { setStatus("error"); setError("Simli mengakhiri koneksi avatar. Coba mulai sesi baru."); } });
       await simli.start();
-      if (!cancelled) for (const track of media.getAudioTracks()) simli.listenToMediastreamTrack(track);
+      if (!cancelled) {
+        guardSimliAudioSocket(simli);
+        for (const track of media.getAudioTracks()) simli.listenToMediastreamTrack(track);
+      }
     }).catch((reason: unknown) => {
       if (cancelled || (reason instanceof DOMException && reason.name === "AbortError")) return;
       stopMedia();

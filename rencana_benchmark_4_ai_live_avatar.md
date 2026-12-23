@@ -76,6 +76,7 @@ Harga vendor perlu diverifikasi saat kandidat dijalankan; nilai estimasi lama ti
 - Live smoke terbaru: `GET /` HTTP 200; `GET /api/avatar/providers` HTTP 200 dengan empat kandidat dan Simli `enabled=true`, `ready=true`; `POST /api/avatar/session` HTTP 200 dengan session token untuk LiveKit. Token tidak dicatat.
 - Satu request browser ke route sesi tercatat berhenti pada batas upstream lama 12 detik (`HTTP 502`). Batas upstream kini 30 detik; timeout yang tetap terjadi dikembalikan sebagai `504 PROVIDER_TIMEOUT`. Uji ulang setelah insiden menghasilkan HTTP 200.
 - Browser menunjukkan frame avatar berhasil tampil pada satu sesi setelah sekitar 19,5 detik, tetapi sesi berikutnya gagal dengan `FAILED: Connection Timed Out` di `simli.start()`. Renderer kini memakai transport LiveKit resmi (tanpa pengambilan ICE P2P); level log SDK diturunkan agar error tidak menampilkan token/ID sesi di overlay Next.js. Waktu frame dan stabilitas perlu diuji ulang.
+- Setelah frame tampil, browser masih melaporkan `Invalid State, WS Connection 2/3`. Source SDK menunjukkan callback `AudioWorklet` mengirim audio ke signaling WebSocket tanpa guard `readyState`; guard adapter kini membuang chunk setelah socket tidak lagi `OPEN`. Lint dan TypeScript lolos; QA browser untuk siklus sesi setelah guard masih pending.
 
 ### BLOCKED / NOT TESTED
 

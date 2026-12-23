@@ -89,3 +89,7 @@ Harga vendor perlu diverifikasi saat kandidat dijalankan; nilai estimasi lama ti
 ### FAIL
 
 - Tidak ada kegagalan pada request token/ICE; kedua endpoint berhasil. Penolakan permission browser dicatat sebagai BLOCKED, bukan FAIL pada layanan Simli.
+
+### Koreksi akar masalah suara Simli (2026-12-23)
+
+**FAIL sebelumnya:** audio mikrofon pelanggan dikirim langsung ke renderer Simli sehingga avatar menirukan suara pelanggan. Perubahan autoplay tidak memperbaiki sumber audio tersebut. **Perbaikan:** capture dan forwarding mikrofon di jalur Simli dihapus; panel menampilkan preview dan status percakapan belum terhubung. **BLOCKED:** jawaban AI, suara asisten, transcript, dan duplex memerlukan endpoint percakapan beserta akses resmi; konfigurasi yang tersedia hanya menyediakan token avatar Simli. Belum ada klaim percakapan berhasil.

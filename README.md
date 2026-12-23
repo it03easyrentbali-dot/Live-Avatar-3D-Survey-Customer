@@ -10,7 +10,7 @@ Standalone local benchmark for Easy Rent Bali live avatar candidates. Progress i
 - Anam retains its official `@anam-ai/js-sdk` adapter and legacy token route. Its API key is server-only.
 - bitHuman uses the documented server-side embed-token API and embeds Kadek's official cross-origin iframe. `BITHUMAN_API_KEY` is server-only; only a short-lived embed token is returned to the browser.
 - Simli uses the documented Compose token and ICE endpoints from a server-only adapter. `SIMLI_API_KEY` never enters the browser; only the short-lived session token and ICE configuration needed by WebRTC are returned.
-- The Simli renderer uses `simli-client` and sends the permitted microphone track to Simli for avatar lip-sync. Simli alone does not provide STT/LLM/TTS, so this integration is **not** an AI conversation or full-duplex voice agent. Transcript and assistant replies are unavailable.
+- The Simli renderer uses `simli-client` for avatar preview. Microphone capture and forwarding are disabled: sending customer speech to this audio-driven renderer only reproduces that speech. A separate conversational backend must provide assistant audio before voice-agent testing can pass.
 - bitHuman's cross-origin embed does not expose live transcript, speaking/listening events or parent-controlled mute. The widget explains these limits and removes the iframe on close/unmount.
 - The server builds the assistant system prompt from the local rental knowledge module. All displayed prices and example policies are development placeholders.
 
@@ -71,7 +71,7 @@ Edit `src/data/easyrent-knowledge.ts` to update vehicle classes, placeholder dai
 - [ ] `.env.local` contains only the private provider credentials needed for the selected candidate and is not staged.
 - [ ] The page works at desktop and tablet widths; the floating assistant opens the same widget as the main CTA.
 - [ ] Microphone permission prompt begins from the customer's click; denial is explained and can be retried.
-- [ ] The selected provider opens its avatar. For Simli, verify mic permission, first-frame time, stream stability, and lip-sync to the user's voice. Do not treat this as duplex conversation.
+- [ ] The selected provider opens its avatar. For Simli, verify preview rendering and that no microphone permission is requested. Conversation remains blocked pending a separate voice backend.
 - [ ] If testing spoken AI answers or interruption/barge-in, provide and validate a separate supported STT/LLM/TTS or realtime conversational backend first.
 - [ ] Closing the bitHuman panel, pressing Escape, navigating away, and unmounting remove the iframe. Parent transcript and provider speaking state are unavailable across the iframe boundary.
 - [ ] Anam standby retains its SDK transcript, mute/unmute, greeting, and cleanup behavior when explicitly enabled.
@@ -94,3 +94,7 @@ The page returned HTTP 200 and one server-side bitHuman token request returned H
 ## Local-only boundary
 
 This project has no external database and has no deployment configuration. It is intended for local development and team review only.
+
+### Simli microphone echo correction (2026-12-23)
+
+The previous implementation forwarded customer microphone audio to Simli, so the avatar repeated the customer voice. Autoplay changes did not address this cause. Microphone capture and forwarding have now been removed from the Simli flow; the panel explicitly displays preview-only status. Existing Anam configuration does not expose a standalone EasyRent Luna endpoint. Assistant responses, assistant voice, transcript and duplex remain **BLOCKED** until a conversational API is supplied and integrated.

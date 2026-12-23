@@ -62,9 +62,9 @@ export function EasyRentSimliWidget({ initialMicRequest, onClose }: Props) {
         throw new Error("Respons sesi Simli tidak valid.");
       }
       const session = payload.session;
-      if (!session || typeof session !== "object" || !("sessionToken" in session) || typeof session.sessionToken !== "string" || !("iceServers" in session) || !Array.isArray(session.iceServers)) {
+      if (!session || typeof session !== "object" || !("sessionToken" in session) || typeof session.sessionToken !== "string") {
         media.getTracks().forEach((track) => track.stop());
-        throw new Error("Respons token/ICE Simli tidak lengkap.");
+        throw new Error("Respons token sesi Simli tidak lengkap.");
       }
       if (cancelled) {
         media.getTracks().forEach((track) => track.stop());
@@ -78,7 +78,7 @@ export function EasyRentSimliWidget({ initialMicRequest, onClose }: Props) {
         media.getTracks().forEach((track) => track.stop());
         return;
       }
-      const simli = new SimliClientConstructor(session.sessionToken, video, audio, session.iceServers as RTCIceServer[], LogLevel.INFO, "p2p");
+      const simli = new SimliClientConstructor(session.sessionToken, video, audio, null, LogLevel.CRITICAL, "livekit");
       clientRef.current = simli;
       simli.on("start", () => {
         if (!cancelled) {
@@ -95,7 +95,10 @@ export function EasyRentSimliWidget({ initialMicRequest, onClose }: Props) {
       if (cancelled || (reason instanceof DOMException && reason.name === "AbortError")) return;
       stopMedia();
       setStatus("error");
-      setError(reason instanceof Error ? reason.message : "Sesi Simli belum dapat dimulai.");
+      const message = reason instanceof Error ? reason.message : String(reason);
+      setError(message.includes("Timed Out")
+        ? "Avatar belum merespons tepat waktu. Coba mulai ulang sesi; pastikan jaringan dapat mengakses WebSocket Simli."
+        : "Koneksi avatar Simli gagal. Tutup sesi lalu coba lagi.");
     });
     const onPageHide = () => { controller.abort(); stopMedia(); };
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") endSession(); };

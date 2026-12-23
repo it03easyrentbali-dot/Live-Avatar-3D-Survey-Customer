@@ -70,11 +70,12 @@ Harga vendor perlu diverifikasi saat kandidat dijalankan; nilai estimasi lama ti
 ### PASS
 
 - `simli-client@3.2.0` terpasang dan deklarasi export/method/event resmi dibaca dari `node_modules/simli-client/dist/index.d.ts`, `client.d.ts`, dan `events.d.ts` sebelum integrasi.
-- Sumber mengimplementasikan guard `ACTIVE_AVATAR_PROVIDER=simli` + `PROVIDER_SIMLI_ENABLED=true` + `SIMLI_API_KEY` + face ID, server-side Compose token/ICE, UI renderer modular, mute track, dan cleanup `stop()`/media tracks saat tutup/unmount. `SIMLI_FACE_ID` adalah nama canonical; `FACE_ID_SIMLI` didukung sebagai alias untuk env lokal yang sudah ada.
+- Sumber mengimplementasikan guard `ACTIVE_AVATAR_PROVIDER=simli` + `PROVIDER_SIMLI_ENABLED=true` + `SIMLI_API_KEY` + face ID, server-side Compose token, LiveKit renderer modular, mute track, dan cleanup `stop()`/media tracks saat tutup/unmount. `SIMLI_FACE_ID` adalah nama canonical; `FACE_ID_SIMLI` didukung sebagai alias untuk env lokal yang sudah ada.
 - Scope tetap local-only; API key hanya dipakai server route. Browser menerima session token ephemeral dan konfigurasi ICE yang diperlukan untuk WebRTC.
 - `bun run lint`, `bun x tsc --noEmit`, dan `bun run build` berhasil pada source progres 3/4.
-- Live smoke terbaru: `GET /` HTTP 200; `GET /api/avatar/providers` HTTP 200 dengan empat kandidat dan Simli `enabled=true`, `ready=true`; `POST /api/avatar/session` HTTP 200 dengan session token dan empat ICE servers. Token/ICE credential tidak dicatat.
+- Live smoke terbaru: `GET /` HTTP 200; `GET /api/avatar/providers` HTTP 200 dengan empat kandidat dan Simli `enabled=true`, `ready=true`; `POST /api/avatar/session` HTTP 200 dengan session token untuk LiveKit. Token tidak dicatat.
 - Satu request browser ke route sesi tercatat berhenti pada batas upstream lama 12 detik (`HTTP 502`). Batas upstream kini 30 detik; timeout yang tetap terjadi dikembalikan sebagai `504 PROVIDER_TIMEOUT`. Uji ulang setelah insiden menghasilkan HTTP 200.
+- Browser menunjukkan frame avatar berhasil tampil pada satu sesi setelah sekitar 19,5 detik, tetapi sesi berikutnya gagal dengan `FAILED: Connection Timed Out` di `simli.start()`. Renderer kini memakai transport LiveKit resmi (tanpa pengambilan ICE P2P); level log SDK diturunkan agar error tidak menampilkan token/ID sesi di overlay Next.js. Waktu frame dan stabilitas perlu diuji ulang.
 
 ### BLOCKED / NOT TESTED
 

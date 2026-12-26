@@ -401,3 +401,28 @@ button:focus-visible, a:focus-visible { outline: 3px solid #d5805f; outline-offs
 .protoface-setup-error small { color: #8a695f; font-size: 10px; line-height: 1.5; }
 @media (max-width: 760px) { .protoface-workspace { grid-template-columns: 1fr; } }
 @media (max-width: 570px) { .protoface-frame { max-height: 39svh; aspect-ratio: 4 / 3; } .protoface-setup-error { min-height: 300px; padding: 20px; } }
+
+.spatialreal-workspace { grid-template-columns: minmax(0, 1.12fr) minmax(270px, .88fr); }
+.spatialreal-frame { background: #142520; }
+.spatialreal-canvas-host { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+.spatialreal-canvas-host canvas { width: 100% !important; height: 100% !important; display: block; object-fit: contain; }
+.spatialreal-controls { flex-wrap: wrap; }
+.spatialreal-live-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.spatialreal-greeting-box { margin-top: 10px; padding: 9px 11px; background: #eef4e9; border: 1px solid #d7e3d4; border-radius: 4px; }
+.spatialreal-greeting-box small { display: block; margin-bottom: 3px; color: #5b7263; font-size: 8px; font-weight: 700; letter-spacing: .9px; }
+.spatialreal-greeting-box p { margin: 0; color: #22352d; font-size: 11px; font-style: italic; line-height: 1.45; }
+
+.livekit-unconfigured-card { padding: 26px 24px; overflow-y: auto; background: #fbfcfa; color: #24352d; }
+.livekit-unconfigured-badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 11px; margin-bottom: 12px; border-radius: 999px; background: #fff1ec; border: 1px solid #efd0c6; color: #8c3d2d; font-size: 11px; font-weight: 700; letter-spacing: .6px; }
+.livekit-unconfigured-card h3 { margin: 0 0 8px; font-family: var(--serif); font-size: 23px; font-weight: 400; color: var(--ink); }
+.livekit-unconfigured-card > p { margin: 0 0 18px; color: #52635b; font-size: 12px; line-height: 1.65; max-width: 760px; }
+.livekit-missing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.livekit-missing-box { padding: 13px 14px; background: #fff; border: 1px solid #dfe7df; border-radius: 5px; }
+.livekit-missing-box h4 { margin: 0 0 8px; color: var(--forest); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.livekit-missing-box ul { margin: 0; padding-left: 17px; display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #3d4f46; }
+.livekit-missing-box code, .livekit-setup-steps code, .avatar-panel-footer code { padding: 1px 5px; border-radius: 3px; background: #eef3ec; color: #194439; font-size: 10px; }
+.livekit-setup-steps { padding: 14px 16px; background: #eef4e9; border: 1px solid #d5e2d2; border-radius: 5px; }
+.livekit-setup-steps p { margin: 0 0 12px; font-size: 11px; line-height: 1.6; color: #2b3f35; }
+.livekit-setup-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+@media (max-width: 760px) { .spatialreal-workspace { grid-template-columns: 1fr; } }
+@media (max-width: 570px) { .spatialreal-frame { max-height: 39svh; aspect-ratio: 4 / 3; } .livekit-unconfigured-card { padding: 18px 14px; } }

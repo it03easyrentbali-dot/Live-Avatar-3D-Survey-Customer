@@ -1,137 +1,170 @@
-# Rencana Evaluasi Final — 4 Kandidat Live 3D Avatar (Berbasis LiveKit)
+# Rencana Evaluasi Final — 4 Live Avatar 3D (LiveKit) | Easy Rent Bali
 
-- **Project:** Easy Rent Bali — Evaluate Live Avatar 3D Survey Customer
-- **Repository:** `github.com/it03easyrentbali-dot/Live-Avatar-3D-Survey-Customer`
-- **Assignee:** Zacky (`@IT03 ERB`)
-- **Deadline:** Selasa, 29 Desember 2026 (**Urgent**)
-- **Eksekutor AI:** **Antigravity** (langsung di root folder project lokal)
-- **Target Lingkungan:** Local machine terlebih dahulu (*first try local machine, no Zeabur yet*)
+Dokumen ini menjadi panduan utama (Single Source of Truth) untuk implementasi, pengujian **Desktop & Mobile**, hingga penyusunan **Executive Decision Report** bagi Head of IT dalam memilih platform Live Avatar 3D terbaik untuk layanan pelanggan dan operasional staf Easy Rent Bali.
 
 ---
 
-## 1. Daftar 4 Kandidat Evaluasi Final (Instruksi Head of IT)
+## 1. Tujuan & Ruang Lingkup Evaluasi
 
-Seluruh kandidat wajib diintegrasikan dan dibandingkan menggunakan arsitektur **LiveKit** sesuai tautan resmi berikut:
-
-1. **SpatialReal**
-   - Website: `https://spatialreal.ai`
-   - Docs: `https://docs.spatialreal.ai`
-   - LiveKit Guide: `https://docs.spatialreal.ai/avatar-integration/livekit/overview`
-   - LiveKit Python Plugin: `https://docs.livekit.io/reference/python/livekit/plugins/spatialreal_ai`
-   - GitHub: `https://github.com/SpatialReal-ai`
-2. **Simli**
-   - Website: `https://simli.com`
-   - LiveKit Guide: `https://docs.livekit.io/agents/models/avatar/plugins/simli`
-   - Simli LiveKit Quickstart: `https://docs.simli.com/api-reference/livekit`
-3. **MeshLite**
-   - Website: `https://meshlite.io`
-   - GitHub (LiveKit & Pipecat Plugins): `https://github.com/meshlite-avatar`
-4. **LiveKit + bitHuman**
-   - Website: `https://bithuman.ai`
-   - Docs: `https://docs.bithuman.ai`
-   - LiveKit Guide: `https://docs.livekit.io/agents/models/avatar/plugins/bithuman`
-   - LiveKit Virtual Avatars Overview: `https://docs.livekit.io/agents/models/avatar`
-   - Source / SDKs (GitLab): `https://gitlab.com/bithuman` *(GitHub org archived)*
+1. Membandingkan **4 kandidat Live Avatar 3D** secara objektif (*apple-to-apple*) menggunakan jalur audio, otak AI, dan suara yang 100% seragam.
+2. Mendukung **klien mancanegara** (campur Bahasa Indonesia, Inggris, dan bahasa asing lainnya) secara otomatis tanpa tombol pindah bahasa manual.
+3. Menyediakan **2 desain antarmuka responsif (Desktop & Mobile)** pada setiap kandidat karena mayoritas staf lapangan dan pelanggan mengakses layanan lewat smartphone.
+4. Menghasilkan **Laporan Perbandingan Final (Executive Report)** berisi rincian harga API resmi dari masing-masing website, simulasi biaya operasional bulanan, dan *Decision Matrix* agar Head of IT dapat langsung mengambil keputusan.
 
 ---
 
-## 2. Aturan Keamanan Kredensial, Strategi Branch & `.gitignore` (WAJIB DIJALANKAN PERTAMA)
+## 2. Arsitektur Core Pipeline (Seragam untuk 4 Kandidat)
 
-1. **Tambahkan ke `.gitignore` sebelum `git add` / `git commit` apa pun:**
-   Pastikan baris berikut ada di `.gitignore` root project:
-   ```gitignore
-   template_kredensial_lokal_jangan_di_commit.md
-   local_secrets_livekit_avatar.md
-   .env
-   .env.local
-   agent/.env
-   agent/.env.local
-   agent/.venv/
-   artifacts/recordings/*.mp4
-   artifacts/recordings/*.webm
-   recordings/
-   ```
-2. **Sumber Kredensial Lokal Resmi (`template_kredensial_lokal_jangan_di_commit.md`):**
-   - Sumber kredensial lokal standar repo ini adalah **`template_kredensial_lokal_jangan_di_commit.md`** (terdaftar di `.gitignore`, dilarang keras di-commit/stage/cetak ke log/chat/kode/PDF).
-   - **Antigravity wajib membaca `template_kredensial_lokal_jangan_di_commit.md`** secara diam-diam lalu menyinkronkan seluruh variabel yang sudah terisi ke **`.env.local`** (frontend/Next.js) dan **`agent/.env`** (worker LiveKit Agents Python).
-   - **DILARANG** menghapus baris konfigurasi lama (Anam/Protoface/dll.) yang sudah di-comment (`#`) di `.env.local`.
-   - **DILARANG** mencetak (*echo/print/log*) isi API key atau secret ke terminal, chat, kode, maupun laporan PDF.
-   - Jika ada kredensial yang masih kosong, sistem tetap berjalan rapi dengan state **`PROVIDER_UNCONFIGURED`** dan hanya menampilkan nama variabel yang belum diisi (tanpa nilai).
-3. **Strategi Branch Terpisah per Kandidat (Standar Resmi Repo — Plug-and-Play `npm run dev`):**
-   - Setiap kandidat **WAJIB** dikerjakan di **branch terpisah** yang dibuat langsung dari `origin/main` terbaru (`git fetch origin && git checkout -b <nama-branch> origin/main`; jangan jalankan `git checkout main` di worktree jika `main` sedang ter-checkout di clone utama):
-     1. `feat/livekit-1-spatialreal` — Default provider aktif: **SpatialReal**
-     2. `feat/livekit-2-simli` — Default provider aktif: **Simli (LiveKit)**
-     3. `feat/livekit-3-meshlite` — Default provider aktif: **MeshLite**
-     4. `feat/livekit-4-bithuman` — Default provider aktif: **LiveKit + bitHuman**
-   - Setiap branch mengunci fallback default provider ke kandidat branch tersebut sehingga Head of IT cukup menjalankan `git checkout <branch>` lalu `npm run dev` (juga kompatibel dengan `bun run dev`) tanpa perlu mengubah `ACTIVE_LIVEKIT_PROVIDER` di `.env.local`.
-   - Satu perintah `npm run dev` langsung menyalakan frontend Next.js **sekaligus** worker LiveKit Agent dengan banner status provider aktif dan URL localhost yang siap dibuka untuk uji suara + *video record*.
-4. **Strict Guard:** Hanya **1 provider LiveKit** yang aktif pada satu waktu (`ACTIVE_LIVEKIT_PROVIDER`, dengan fallback terkunci per branch) agar kuota kredit gratis tidak bocor.
+Seluruh kandidat menggunakan arsitektur **LiveKit Agents** agar pengujian fokus menilai kualitas render wajah, sinkronisasi bibir (*lip-sync*), latensi video, dan stabilitas tiap penyedia avatar:
+
+| Komponen | Layanan | Konfigurasi Wajib | Peran |
+| :--- | :--- | :--- | :--- |
+| **Jalur Video & Audio** | **LiveKit Cloud** | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | WebRTC real-time room (Desktop & Mobile) |
+| **Telinga (STT)** | **Deepgram** | Model `nova-3`, parameter `language="multi"` | Transkripsi & *multilingual code-switching* |
+| **Otak (LLM)** | **Shared LLM Perusahaan (`sub2api`)** | Model `gpt-6-luna` + Knowledge Base Easy Rent Bali | Auto-detect bahasa tamu & balas di bahasa yang sama |
+| **Suara (TTS)** | **ElevenLabs** | Model `eleven_flash_v2_5` | Sintesis suara multibahasa latensi rendah |
+| **Wajah 3D (Avatar)** | **4 Kandidat Plug-and-Play** | 1 Branch Git terpisah per kandidat | Render video avatar & *lip-sync* real-time |
 
 ---
 
-## 3. Setup Lingkungan & Instalasi Skill/Tooling di Antigravity
+## 3. Manajemen Keamanan, Kredensial Lokal & Aturan Ketat `.env.local`
 
-Karena pengerjaan dilakukan penuh di **Antigravity**, agent wajib mengecek dan memasang *skills*, *CLI*, serta *dependencies* yang dibutuhkan untuk menyelesaikan seluruh requirement Notion secara end-to-end:
-
-1. **Verifikasi Git & Branch:**
-   - Cek `git remote -v` untuk memastikan repo terhubung ke `it03easyrentbali-dot/Live-Avatar-3D-Survey-Customer`.
-   - Buat branch baru untuk tiap kandidat langsung dari `origin/main` (`git fetch origin && git checkout -b feat/livekit-1-spatialreal origin/main`, dst. hingga `feat/livekit-4-bithuman`) tanpa merusak kode benchmark sebelumnya.
-2. **Instalasi Skill / Plugin / Tooling yang Diperlukan:**
-   - **Frontend / Web (Bun + Next.js):** Pasang/verifikasi `livekit-client`, `@livekit/components-react`, dan `livekit-server-sdk` (untuk generate room token di server-side).
-   - **LiveKit Agent Worker (Python via `uv` atau `venv`):**
-     - Pasang `livekit-agents` serta plugin resmi masing-masing kandidat (`livekit-plugins-spatialreal`, `livekit-plugins-simli`, `livekit-plugins-bithuman`, dan plugin/SDK `meshlite` dari `github.com/meshlite-avatar` sesuai hasil inspeksi repo resminya).
-     - Pasang plugin STT/LLM/TTS standar LiveKit (misal `livekit-plugins-openai`, `livekit-plugins-deepgram`, `livekit-plugins-silero`, dll.).
-   - **Tooling Dokumentasi & Bukti Tes:**
-     - Pastikan tooling render **PDF** (Playwright / Chromium headless) siap dipakai untuk membuat laporan PDF final.
-     - Siapkan panduan/skrip bantuan **Video Recording** (OBS / screen recorder OS atau Playwright video capture) agar setiap sesi tes 4 kandidat punya rekaman video nyata.
-   - **Antigravity Skills:** Jika ada *skill* relevan yang tersedia di lingkungan Antigravity (misalnya PDF generation, browser/QA testing, atau LiveKit/Python workflow), aktifkan/install sesuai kebutuhan task.
+* **Sumber Kredensial Tunggal:** Seluruh API key evaluasi LiveKit disimpan secara lokal pada `template_kredensial_lokal_jangan_di_commit.md` (status wajib ter-ignore di `.gitignore`).
+* **Aturan Ketat Non-Destruktif `.env.local` (WAJIB DIPATUHI `sync-local-env.mjs`):**
+  1. **Dilarang Menghapus Konfigurasi Platform Lama:** Seluruh API key, konfigurasi benchmark sebelumnya (`ANAM_*`, `HEDRA_*`, `PROTOFACE_*`, `LUNA_*`, `PROVIDER_*_ENABLED`, `FACE_ID_SIMLI`, `SIMLI_AGENT_ID`, `SIMLI_SESSION_MODE`, `BITHUMAN_API_ENDPOINT`), dan seluruh baris komentar (`#`) di `.env.local` **WAJIB dipertahankan utuh** agar demo lama tetap bisa dijalankan kapan saja.
+  2. **Anti-Duplikat (Wajib *Update In-Place*):** Jika nama variabel dari file template sudah ada sebelumnya di `.env.local` (contoh: `ACTIVE_AVATAR_PROVIDER`, `SIMLI_API_KEY`, `BITHUMAN_API_KEY`, `BITHUMAN_AGENT_CODE`), skrip `sync-local-env.mjs` **WAJIB memperbarui nilainya langsung pada baris yang sudah ada (*in-place*)** — dilarang menambah baris baru dengan nama variabel yang sama di bagian bawah agar tidak terjadi bentrok pembacaan `dotenv` di Next.js.
+  3. **Tambahkan Variabel Baru dengan Rapi:** Hanya variabel yang benar-benar belum ada di `.env.local` yang ditambahkan ke blok `# === LiveKit Final Evaluation (Synced from local credential template) ===` di bagian bawah.
+  4. **Sinkronisasi Dual Target:** Setiap kali `npm run dev` dijalankan, `sync-local-env.mjs` otomatis menyinkronkan variabel yang relevan ke `.env.local` (frontend/Next.js) dan `agent/.env` (LiveKit Agent Python).
+* **Aturan Git & Privasi Ketat:**
+  * Dilarang keras men-track atau meng-commit `.env.local`, `agent/.env`, `template_kredensial_lokal_jangan_di_commit.md`, `agent/.venv/`, serta file rekaman video (`artifacts/recordings/*.mp4|*.webm`).
+  * Dilarang keras mencetak, menampilkan, atau menyalin nilai asli API key/secret di log terminal, output chat, maupun dokumen laporan (hanya boleh menyebutkan nama variabelnya saja).
 
 ---
 
-## 4. Standar Pengujian Apple-to-Apple, Video Recording & Output PDF
+## 4. Strategi Branch Git (1 Branch per Kandidat)
 
-Seluruh 4 kandidat harus diuji dengan skenario yang sama persis:
-- **Sapaan Pembuka:** *"Hey selamat datang, apakah ada yang bisa dibantu?"*
-- **Bahasa:** Bahasa Indonesia natural (otomatis beralih ke Bahasa Inggris jika tamu berbahasa Inggris), jawaban singkat 2–3 kalimat.
-- **Knowledge Base:** Daftar harga sewa mobil Easy Rent Bali (Brio/Agya, Avanza/Xpander, Innova Reborn/Zenix, Hiace), antar-jemput Bandara DPS, syarat lepas kunci WNI/WNA, dan alur booking.
-- **3 Pertanyaan Uji Wajib di Setiap Video Record:**
-  1. *"Berapa harga sewa Avanza lepas kunci dan dengan sopir?"*
-  2. *"Apakah ada layanan antar jemput ke Bandara Ngurah Rai?"*
-  3. *"What are the requirements for foreigners to rent a car?"* *(uji switch bahasa + interupsi/barge-in)*
+Setiap branch dibuat bersih dari `origin/main` (non-destruktif terhadap kode benchmark sebelumnya):
 
-### Deliverable Wajib untuk Head of IT (Deadline: 29 Des 2026)
-1. **Aplikasi Sandbox Lokal Berbasis LiveKit** yang bisa berganti antar 4 kandidat (`SpatialReal`, `Simli`, `MeshLite`, `bitHuman`) via `.env` tanpa merusak kode kandidat lain.
-2. **4 File Video Recording** (disimpan di folder `recordings/` lokal untuk diunggah ke Notion/Drive) yang memperlihatkan respons audio, *lip-sync*, ekspresi, dan latensi masing-masing kandidat.
-3. **Laporan PDF Final (`easy-rent-final-eval-livekit-4-avatars.pdf`)** yang memuat:
-   - Matriks perbandingan teknis 4 kandidat (LiveKit integration, latensi, *lip-sync*, tingkat ekspresivitas 1–5, *barge-in*, kualitas suara ID/EN).
-   - Perbandingan harga/kuota gratis & estimasi biaya produksi.
-   - Ringkasan hasil uji + referensi nama file video recording masing-masing kandidat.
-   - Rekomendasi akhir untuk Head of IT (dan catatan kesiapan sebelum deploy ke Zeabur/preview links).
+| Urutan | Branch Git | Kandidat Avatar | Status Kredensial | Website Resmi (Sumber Cek Harga) |
+| :--- | :--- | :--- | :--- | :--- |
+| **1/4** | `feat/livekit-1-spatialreal` | **SpatialReal** | Cek `SPATIALREAL_*` | `https://spatialreal.ai` |
+| **2/4** | `feat/livekit-2-simli` | **Simli** | Siap (`SIMLI_*`) | `https://simli.com` |
+| **3/4** | `feat/livekit-3-meshlite` | **MeshLite** | Siap (`MESHLITE_*`) | `https://meshlite.io` |
+| **4/4** | `feat/livekit-4-bithuman` | **bitHuman** | Siap (`BITHUMAN_*`) | `https://bithuman.ai` |
 
 ---
 
-## 5. Prompt Otonom Siap Tempel ke Antigravity
+## 5. Standar Dual Design UI/UX (Desktop & Mobile)
 
-Salin dan tempel prompt berikut ke chat **Antigravity** (di workspace root project `Live-Avatar-3D-Survey-Customer`):
+Setiap kandidat **wajib** memiliki tampilan rapi, fungsional, dan teruji pada **2 form factor** berikut:
 
-```markdown
-Baca penuh `@rencana_evaluasi_final_livekit_4_avatar.md` dan kerjakan revisi evaluasi final dari Head of IT secara terstruktur di local machine (jangan deploy ke Zeabur dulu).
+### A. Desain Desktop (`>= 1024px`, Target Uji: `1440x900`)
+* **Layout Split / Stage Lebar:** Area video avatar 3D dominan di sisi kiri/tengah dengan rasio natural (tidak terpotong/gepeng), dilengkapi panel **Live Transcript** permanen di sisi kanan.
+* **Header Status:** Menampilkan nama provider aktif, indikator status koneksi (`READY / CONNECTING / LIVE`), serta indikator aktivitas AI (*Listening / Thinking / Speaking*).
+* **Control Bar Bawah:** Tombol Mulai/Akhiri Percakapan, Mute/Unmute Mikrofon, tombol Interupsi (*Barge-in*), dan indikator level suara mikrofon.
 
-### LANGKAH 1 — KEAMANAN & GIT CHECK (WAJIB PERTAMA)
-1. Jalankan `git remote -v` dan `git status` untuk memastikan repo terhubung ke `Live-Avatar-3D-Survey-Customer`.
-2. **SEGERA** tambahkan `local_secrets_livekit_avatar.md`, `agent/.env`, `agent/.env.local`, dan `recordings/` ke `.gitignore` agar file kredensial & video tidak pernah ter-push ke GitHub.
-3. Buat branch baru dari `main` terbaru: `feat/final-eval-livekit-4-avatars`.
+### B. Desain Mobile (`360px – 430px`, Target Uji: `390x844` Portrait — Prioritas Staf & Klien)
+* **Full-Viewport Mobile-First:** Menggunakan tinggi `100dvh` (aman dari address bar Chrome Android & Safari iOS) dengan `env(safe-area-inset-bottom)` agar tombol tidak tertutup gesture bar HP.
+* **Fokus Video Avatar:** Area video avatar menempati **55%–65% bagian atas layar** dengan cropping proporsional (`object-cover` fokus ke wajah/bahu) agar ekspresi dan gerak bibir terlihat jelas di layar kecil.
+* **Live Transcript Adaptif (Collapsible / Floating):**
+  * Mode default menampilkan **caption ringkas 2–3 baris terakhir** (overlay semi-transparan di bawah wajah avatar) agar tidak memakan ruang layar.
+  * Tersedia tombol/drawer untuk membuka riwayat transkrip lengkap (*bottom sheet*) bila staf atau pelanggan ingin membaca ulang informasi harga/persyaratan.
+* **Thumb-Friendly Bottom Control Bar:**
+  * Tombol utama diletakkan di area jangkauan ibu jari bagian bawah dengan ukuran minimal **`48x48px`** dan jarak antar tombol yang nyaman.
+  * Kontrol inti: **Mulai/Stop Sesi**, **Mute/Unmute Mic**, **Interupsi (Barge-in)**, dan **Toggle Transcript**.
+* **Kompatibilitas Browser Mobile:**
+  * Penanganan eksplisit izin mikrofon & autoplay audio (`AudioContext` resume pada gesture klik pertama pengguna) untuk Chrome Android dan Safari iOS.
+  * Tanpa *horizontal overflow* (`overflow-x-hidden`), teks tetap terbaca tanpa zoom manual.
 
-### LANGKAH 2 — INSTALL SKILL & DEPENDENCIES + SYNC KREDENSIAL
-1. Install semua skill, CLI, dan dependencies yang diperlukan untuk menyelesaikan task Notion ini (Next.js LiveKit client/server SDK via Bun, Python LiveKit Agents worker via `uv`/`venv`, plugin resmi SpatialReal, Simli, MeshLite, bitHuman, serta tooling render PDF).
-2. Baca `@local_secrets_livekit_avatar.md` dan sinkronkan seluruh nilai yang sudah saya isi ke `.env.local` dan `agent/.env` secara otomatis (jangan hapus baris comment lama di `.env.local`, dan **JANGAN PERNAH** menampilkan isi API key/secret di chat atau log).
-3. Jika ada kredensial kandidat yang masih kosong di `local_secrets_livekit_avatar.md`, tetap bangun kerangka integrasinya dengan guard yang rapi (`PROVIDER_UNCONFIGURED`) dan beri tahu saya variabel mana yang masih kosong.
+---
 
-### LANGKAH 3 — IMPLEMENTASI SANDBOX LIVEKIT 4 KANDIDAT
-1. Bangun unified LiveKit Room token endpoint di Next.js + UI sandbox lokal dengan tombol pilih/status 4 kandidat (`SpatialReal`, `Simli`, `MeshLite`, `bitHuman`), indikator status, live transcript, tombol Mute/Unmute, dan cleanup koneksi WebRTC wajib saat ditutup.
-2. Bangun LiveKit Agent worker yang membaca `ACTIVE_AVATAR_PROVIDER` dan menggunakan Knowledge Base + sapaan Easy Rent Bali yang seragam untuk keempat kandidat.
-3. Jalankan typecheck, lint, dan build sampai 0 error, lalu berikan perintah singkat untuk menjalankan frontend + agent worker di localhost agar saya bisa langsung tes dan merekam video (video record) tiap kandidat.
+## 6. Skenario Pengujian Seragam (Per Kandidat)
 
-### LANGKAH 4 — SIAPKAN GENERATOR PDF FINAL
-Siapkan script generator PDF `easy-rent-final-eval-livekit-4-avatars.pdf` agar begitu saya selesai merekam video ke-4 kandidat dan memberikan catatan hasil tesnya, kamu bisa langsung merender PDF final yang rapi untuk Head of IT.
-```
+Setiap kandidat diuji pada **Desktop** dan **Mobile (DevTools Mobile Viewport `390x844` dan/atau perangkat HP asli)** menggunakan naskah identik:
+
+1. **Sapaan Awal Otomatis:** Memastikan avatar otomatis menyapa: *"Hey selamat datang, apakah ada yang bisa dibantu?"*
+2. **Pertanyaan 1 (Bahasa Indonesia — Harga):** *"Berapa harga sewa Avanza lepas kunci dan dengan sopir?"*
+3. **Pertanyaan 2 (Bahasa Indonesia — Layanan):** *"Apakah ada layanan antar jemput ke Bandara Ngurah Rai?"*
+4. **Pertanyaan 3 (Bahasa Inggris + Uji Barge-in/Interupsi):** *"What are the requirements for foreigners to rent a car?"* — lalu potong pembicaraan avatar di tengah kalimat untuk menguji kecepatan respons interupsi.
+5. **Uji Mobile Usability:** Pastikan wajah avatar tidak terpotong di layar portrait, tombol mudah ditekan dengan satu tangan, audio keluar lancar, dan transkrip tidak menutupi wajah avatar.
+
+### Artefak Bukti Wajib per Kandidat
+* Screenshot Desktop: `artifacts/screenshots/<provider>-desktop.png`
+* Screenshot Mobile: `artifacts/screenshots/<provider>-mobile.png`
+* Rekaman Video + Audio (lokal, gitignored): `artifacts/recordings/<provider>-demo.mp4` (atau `.webm`)
+
+---
+
+## 7. Tahapan Eksekusi (Fase 0 – Fase 4)
+
+* **Fase 0 — Fondasi & Keamanan:** Setup LiveKit Cloud, `sync-local-env.mjs`, `agent/.venv`, knowledge base Easy Rent Bali, dan penguncian `.gitignore`.
+* **Fase 1 — Branch 1/4 (`feat/livekit-1-spatialreal`):** Implementasi SpatialReal + Dual Design (Desktop & Mobile) + Voice Pipeline Multilingual (`nova-3` + `gpt-6-luna` + `eleven_flash_v2_5`) → Verifikasi → Uji & Rekam.
+* **Fase 2 — Branch 2/4 (`feat/livekit-2-simli`):** Implementasi Simli + Dual Design (Desktop & Mobile) + Voice Pipeline Multilingual → Verifikasi → Uji & Rekam.
+* **Fase 3 — Branch 3/4 (`feat/livekit-3-meshlite`):** Implementasi MeshLite + Dual Design (Desktop & Mobile) + Voice Pipeline Multilingual → Verifikasi → Uji & Rekam.
+* **Fase 4 — Branch 4/4 (`feat/livekit-4-bithuman`):** Implementasi bitHuman + Dual Design (Desktop & Mobile) + Voice Pipeline Multilingual → Verifikasi → Uji & Rekam.
+
+---
+
+## 8. FASE TERAKHIR (FINISHING) — Penyusunan Executive Decision Report (Diisi Penuh oleh AI)
+
+**WAJIB dikerjakan dan diisi penuh 100% oleh AI Agent (Antigravity) setelah seluruh 4 kandidat selesai diimplementasikan dan diuji (Desktop & Mobile).**
+
+* **Aturan Mutlak Laporan Final:** Head of IT **TIDAK** melakukan testing dan **TIDAK** mengisi tabel penilaian apa pun. Seluruh angka harga API, simulasi biaya, skor evaluasi, total skor berbobot, catatan perbandingan, hingga rekomendasi pemenang **WAJIB sudah terisi matang oleh AI** berdasarkan data hasil uji nyata, log performa, dan verifikasi harga resmi. **Dilarang menyisakan placeholder kosong** (`[Isi...]`, `/5`, `0.00`, `$...`) pada file laporan akhir.
+* Output laporan final disimpan di **`LAPORAN_PERBANDINGAN_FINAL_LIVE_AVATAR.md`** (siap baca & siap langsung diputuskan oleh Head of IT, serta siap diekspor ke PDF di `pdf_documentation/`).
+
+### 8.1 Ringkasan Eksekutif & Rekomendasi Keputusan
+* **Rekomendasi Utama (Best Overall untuk Easy Rent Bali)** beserta alasan kuat berbasis data uji.
+* **Opsi Paling Hemat Biaya (Best Value / Cost-Effective)**.
+* **Opsi Terbaik untuk Mobile (Staf & Pelanggan Smartphone)**.
+
+### 8.2 Rincian Harga API Resmi & Simulasi Biaya Bulanan
+Lakukan verifikasi data harga terbaru dari halaman pricing resmi tiap penyedia AI, lalu susun dalam 3 tabel:
+
+**A. Tabel Harga API Penyedia Avatar (4 Kandidat)**
+
+| Penyedia Avatar | Paket Free / Trial | Model Harga Berbayar | Estimasi Biaya per Menit | Batas Concurrency / Limit | Link Halaman Pricing Resmi |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **SpatialReal** | `[Isi hasil verifikasi]` | `[Isi hasil verifikasi]` | `[Isi $/menit]` | `[Isi limit]` | `https://spatialreal.ai` |
+| **Simli** | `[Isi hasil verifikasi]` | `[Isi hasil verifikasi]` | `[Isi $/menit]` | `[Isi limit]` | `https://simli.com` |
+| **MeshLite** | `[Isi hasil verifikasi]` | `[Isi hasil verifikasi]` | `[Isi $/menit]` | `[Isi limit]` | `https://meshlite.io` |
+| **bitHuman** | `[Isi hasil verifikasi]` | `[Isi hasil verifikasi]` | `[Isi $/menit]` | `[Isi limit]` | `https://bithuman.ai` |
+
+**B. Tabel Harga Core Stack Pendukung (Biaya Tetap Bersama)**
+
+| Komponen Core | Penyedia | Kuota Free Tier | Tarif Berbayar | Estimasi Biaya per Menit |
+| :--- | :--- | :--- | :--- | :--- |
+| **WebRTC Transport** | LiveKit Cloud | `[Verifikasi]` | `[Verifikasi]` | `[Isi $/menit]` |
+| **STT (Multilingual)** | Deepgram (`nova-3`) | `[Verifikasi]` | `[Verifikasi]` | `[Isi $/menit]` |
+| **TTS (Multilingual)** | ElevenLabs (`eleven_flash_v2_5`) | `[Verifikasi]` | `[Verifikasi]` | `[Isi $/menit]` |
+| **LLM (Otak AI)** | Internal `sub2api` (`gpt-6-luna`) | Internal Perusahaan | Internal / Existing | `$0 (infrastruktur internal)` |
+
+**C. Simulasi Total Biaya Operasional Bulanan (Avatar + Core Stack)**
+
+| Skenario Pemakaian | SpatialReal | Simli | MeshLite | bitHuman |
+| :--- | :--- | :--- | :--- | :--- |
+| **Ringan (100 menit/bulan)** | `$... / Rp...` | `$... / Rp...` | `$... / Rp...` | `$... / Rp...` |
+| **Menengah (500 menit/bulan)** | `$... / Rp...` | `$... / Rp...` | `$... / Rp...` | `$... / Rp...` |
+| **Tinggi (2.000 menit/bulan)** | `$... / Rp...` | `$... / Rp...` | `$... / Rp...` | `$... / Rp...` |
+
+### 8.3 Table Matrix Perbandingan Lengkap (Wajib Diisi & Dihitung Penuh oleh AI)
+**Instruksi untuk AI Agent:** Berdasarkan seluruh hasil pengujian nyata (Desktop & Mobile), bukti screenshot, log teknis, dan data harga resmi dari keempat provider, **AI WAJIB mengisi seluruh nilai skor (skala 1 = Kurang s.d. 5 = Sangat Baik), menghitung Total Skor Berbobot secara akurat, menulis catatan perbandingan konkret per baris, dan menentukan pemenangnya.** Laporan yang diserahkan ke Head of IT harus sudah final (tinggal dibaca untuk pengambilan keputusan):
+
+| Kriteria Evaluasi | Bobot | SpatialReal | Simli | MeshLite | bitHuman | Catatan Perbandingan (Diisi AI) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **1. Efisiensi Harga API & Skalabilitas** | 25% | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi perbandingan biaya/menit & paket resmi]` |
+| **2. Performa & UX Mobile (Staf & Klien)** | 20% | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi hasil uji viewport mobile, FPS, kenyamanan tombol]` |
+| **3. Kualitas Visual, Ekspresi & Lip-Sync** | 20% | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi hasil uji sinkronisasi bibir & kualitas render 3D]` |
+| **4. Latensi Respons & Interupsi (Barge-in)** | 15% | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi hasil uji kecepatan respon & potong bicara]` |
+| **5. Akurasi Multibahasa (ID/EN/Asing)** | 10% | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi hasil uji switch bahasa Indonesia–Inggris]` |
+| **6. Kemudahan Setup, Stabilitas & Maintenance** | 10% | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi: X/5]` | `[AI isi stabilitas SDK, error selama tes, kemudahan deploy]` |
+| **TOTAL SKOR BERBOBOT (Maks. 5.00)** | **100%** | **`[AI hitung]`** | **`[AI hitung]`** | **`[AI hitung]`** | **`[AI hitung]`** | **Rekomendasi Pemenang (Hasil AI): `[AI tentukan]`** |
+
+### 8.4 Ringkasan Kelebihan, Kekurangan & Risiko per Kandidat
+* Tabel ringkas **Pros, Cons, Risiko Teknis, dan Kecocokan Use Case** untuk SpatialReal, Simli, MeshLite, dan bitHuman.
+
+### 8.5 Lampiran Bukti Visual (Desktop & Mobile)
+* Perbandingan tangkapan layar **Desktop vs Mobile** untuk keempat kandidat (diambil dari `artifacts/screenshots/`).
+* Daftar referensi branch Git (`feat/livekit-1-...` s.d. `feat/livekit-4-...`) dan daftar file rekaman uji suara lokal.
+
+### 8.6 Rekomendasi Action Plan Go-Live
+* Langkah teknis lanjutan setelah Head of IT memilih 1 pemenang (upgrade paket API, custom avatar/branding Easy Rent Bali, deploy LiveKit Agent ke server/cloud, dan integrasi ke aplikasi internal/web).

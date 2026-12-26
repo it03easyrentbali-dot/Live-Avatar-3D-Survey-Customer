@@ -13,8 +13,12 @@ const TEMPLATE_FILES = [
 const ENV_LOCAL_PATH = path.join(ROOT_DIR, ".env.local");
 const AGENT_ENV_PATH = path.join(ROOT_DIR, "agent", ".env");
 
-// Keys that are allowed to be synced from local credential templates.
+// Strict allowlist of keys synced from local credential templates.
+// Legacy keys in `.env.local` (ANAM_*, HEDRA_*, PROTOFACE_*, LUNA_*, PROVIDER_*_ENABLED,
+// FACE_ID_SIMLI, SIMLI_AGENT_ID, SIMLI_SESSION_MODE, BITHUMAN_API_ENDPOINT, and all `#` comments)
+// are ALWAYS preserved 100% intact.
 const SYNCABLE_KEYS = [
+  "ACTIVE_AVATAR_PROVIDER",
   "LIVEKIT_URL",
   "LIVEKIT_API_KEY",
   "LIVEKIT_API_SECRET",
@@ -29,26 +33,65 @@ const SYNCABLE_KEYS = [
   "SPATIALREAL_API_KEY",
   "SPATIALREAL_APP_ID",
   "SPATIALREAL_AVATAR_ID",
+  "SPATIALREAL_ENVIRONMENT",
   "SIMLI_API_KEY",
   "SIMLI_FACE_ID",
   "MESHLITE_API_KEY",
+  "MESHLITE_SECRET_KEY",
+  "MESHLITE_PUBLISHABLE_KEY",
+  "MESHLITE_PROJECT_ID",
   "MESHLITE_AVATAR_ID",
+  "MESHLITE_AVATAR",
   "MESHLITE_BASE_URL",
+  "MESHLITE_PUBLIC_ORIGIN",
   "BITHUMAN_API_SECRET",
   "BITHUMAN_API_KEY",
   "BITHUMAN_AGENT_CODE",
   "BITHUMAN_MODEL_PATH",
 ];
 
-// Additional keys already in .env.local that the agent can inherit as fallbacks.
-const AGENT_INHERIT_KEYS = [
-  ...SYNCABLE_KEYS,
+// Keys written to agent/.env (does NOT include ACTIVE_AVATAR_PROVIDER or ACTIVE_LIVEKIT_PROVIDER
+// unless explicitly set, so each branch's locked default governs the active LiveKit candidate).
+const AGENT_ENV_KEYS = [
   "ACTIVE_LIVEKIT_PROVIDER",
-  "FACE_ID_SIMLI",
+  "LIVEKIT_URL",
+  "LIVEKIT_API_KEY",
+  "LIVEKIT_API_SECRET",
+  "LLM_BASE_URL",
+  "LLM_API_KEY",
+  "LLM_MODEL",
   "LUNA_API_BASE_URL",
   "LUNA_API_KEY",
   "LUNA_MODEL",
+  "OPENAI_API_KEY",
+  "OPENAI_LLM_MODEL",
+  "DEEPGRAM_API_KEY",
+  "CARTESIA_API_KEY",
+  "ELEVENLABS_API_KEY",
+  "ELEVENLABS_MODEL",
+  "ELEVENLABS_VOICE_ID",
+  "SPATIALREAL_API_KEY",
+  "SPATIALREAL_APP_ID",
+  "SPATIALREAL_AVATAR_ID",
+  "SPATIALREAL_ENVIRONMENT",
+  "SIMLI_API_KEY",
+  "SIMLI_FACE_ID",
+  "FACE_ID_SIMLI",
+  "MESHLITE_API_KEY",
+  "MESHLITE_SECRET_KEY",
+  "MESHLITE_PUBLISHABLE_KEY",
+  "MESHLITE_PROJECT_ID",
+  "MESHLITE_AVATAR_ID",
+  "MESHLITE_AVATAR",
+  "MESHLITE_BASE_URL",
+  "MESHLITE_PUBLIC_ORIGIN",
+  "BITHUMAN_API_SECRET",
+  "BITHUMAN_API_KEY",
+  "BITHUMAN_AGENT_CODE",
+  "BITHUMAN_MODEL_PATH",
 ];
+
+const SYNCABLE_KEY_SET = new Set(SYNCABLE_KEYS);
 
 export function isMeaningfulValue(key, rawValue) {
   if (typeof rawValue !== "string") return false;
@@ -69,7 +112,7 @@ export function isMeaningfulValue(key, rawValue) {
   if (key === "LIVEKIT_URL") {
     return /^wss?:\/\/[a-zA-Z0-9.-]+/.test(value);
   }
-  if (key.endsWith("_URL") || key.endsWith("_BASE_URL")) {
+  if (key.endsWith("_URL") || key.endsWith("_BASE_URL") || key.endsWith("_ORIGIN")) {
     return /^https?:\/\/[a-zA-Z0-9.-]+/.test(value) || /^wss?:\/\/[a-zA-Z0-9.-]+/.test(value);
   }
   return true;
@@ -89,13 +132,26 @@ export function parseEnvLines(text, { onlyFenced = false } = {}) {
     if (onlyFenced && !inFence) continue;
     if (!trimmed || trimmed.startsWith("#")) continue;
 
-    const match = trimmed.match(/^([A-Z][A-Z0-9_]*)\s*=\s*(.*)$/);
+    const match = trimmed.match(/^([A-Za-z][A-Za-z0-9_]*)\s*=\s*(.*)$/);
     if (!match) continue;
     const [, key, rawVal] = match;
     const val = rawVal.trim().replace(/^["']|["']$/g, "");
     result.set(key, val);
   }
   return result;
+}
+
+export function findDuplicateActiveKeys(text) {
+  const counts = new Map();
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const match = trimmed.match(/^([A-Za-z][A-Za-z0-9_]*)\s*=/);
+    if (!match) continue;
+    const key = match[1];
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts.entries()].filter(([, count]) => count > 1).map(([key]) => key);
 }
 
 function escapeEnvValue(value) {
@@ -114,7 +170,7 @@ export function syncLocalEnv({ quiet = false } = {}) {
     templateFound = path.basename(filePath);
     const parsed = parseEnvLines(readFileSync(filePath, "utf8"), { onlyFenced: true });
     for (const [key, value] of parsed.entries()) {
-      if (SYNCABLE_KEYS.includes(key) && isMeaningfulValue(key, value)) {
+      if (SYNCABLE_KEY_SET.has(key) && isMeaningfulValue(key, value)) {
         templateValues.set(key, value);
       }
     }
@@ -125,24 +181,42 @@ export function syncLocalEnv({ quiet = false } = {}) {
     ? readFileSync(ENV_LOCAL_PATH, "utf8")
     : "";
   const existingLines = existingLocalText ? existingLocalText.split(/\r?\n/) : [];
-  const existingLocalMap = parseEnvLines(existingLocalText, { onlyFenced: false });
 
-  // Update existing uncommented keys in-place; NEVER remove or alter '#' commented lines.
-  const updatedKeys = new Set();
-  const nextLines = existingLines.map((line) => {
+  // Pass 1: Update existing uncommented keys IN-PLACE and eliminate any accidental duplicate
+  // active lines for synced keys. NEVER alter or remove `#` comment lines or legacy keys.
+  const seenSyncedKeys = new Set();
+  const updatedInPlace = [];
+  const nextLines = [];
+
+  for (const line of existingLines) {
     const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) return line;
-    const match = trimmed.match(/^([A-Z][A-Z0-9_]*)\s*=/);
-    if (!match) return line;
+    if (!trimmed || trimmed.startsWith("#")) {
+      nextLines.push(line);
+      continue;
+    }
+    const match = trimmed.match(/^([A-Za-z][A-Za-z0-9_]*)\s*=/);
+    if (!match) {
+      nextLines.push(line);
+      continue;
+    }
     const key = match[1];
     if (templateValues.has(key)) {
-      updatedKeys.add(key);
-      return `${key}=${escapeEnvValue(templateValues.get(key))}`;
+      if (seenSyncedKeys.has(key)) {
+        // Drop duplicate active occurrence to enforce 0 duplicate keys in .env.local
+        continue;
+      }
+      seenSyncedKeys.add(key);
+      updatedInPlace.push(key);
+      nextLines.push(`${key}=${escapeEnvValue(templateValues.get(key))}`);
+      continue;
     }
-    return line;
-  });
+    nextLines.push(line);
+  }
 
-  const keysToAppend = [...templateValues.entries()].filter(([key]) => !updatedKeys.has(key));
+  // Pass 2: Append only genuinely brand-new keys under the LiveKit Final Evaluation section.
+  const keysToAppend = [...templateValues.entries()].filter(([key]) => !seenSyncedKeys.has(key));
+  const appendedKeys = keysToAppend.map(([key]) => key);
+
   if (keysToAppend.length > 0) {
     const marker = "# === LiveKit Final Evaluation (Synced from local credential template) ===";
     if (!nextLines.some((line) => line.trim() === marker)) {
@@ -156,20 +230,22 @@ export function syncLocalEnv({ quiet = false } = {}) {
     }
   }
 
-  if (keysToAppend.length > 0 || updatedKeys.size > 0 || !existsSync(ENV_LOCAL_PATH)) {
-    const output = `${nextLines.join("\n").replace(/\n*$/, "")}\n`;
-    writeFileSync(ENV_LOCAL_PATH, output, { encoding: "utf8", mode: 0o600 });
+  const finalLocalText = `${nextLines.join("\n").replace(/\n*$/, "")}\n`;
+  if (finalLocalText !== existingLocalText || !existsSync(ENV_LOCAL_PATH)) {
+    writeFileSync(ENV_LOCAL_PATH, finalLocalText, { encoding: "utf8", mode: 0o600 });
   }
 
-  // Merge effective values (.env.local + template) for agent/.env
+  const envLocalDuplicates = findDuplicateActiveKeys(finalLocalText);
+  const effectiveLocalMap = parseEnvLines(finalLocalText, { onlyFenced: false });
+
+  // Merge effective values (.env.local + template) for agent/.env (0 duplicates guaranteed)
   const merged = new Map();
-  for (const [key, value] of existingLocalMap.entries()) {
+  for (const [key, value] of effectiveLocalMap.entries()) {
     if (isMeaningfulValue(key, value)) merged.set(key, value);
   }
   for (const [key, value] of templateValues.entries()) {
     if (isMeaningfulValue(key, value)) merged.set(key, value);
   }
-  // Map legacy alias FACE_ID_SIMLI -> SIMLI_FACE_ID if needed
   if (!merged.has("SIMLI_FACE_ID") && merged.has("FACE_ID_SIMLI")) {
     merged.set("SIMLI_FACE_ID", merged.get("FACE_ID_SIMLI"));
   }
@@ -177,23 +253,32 @@ export function syncLocalEnv({ quiet = false } = {}) {
   const agentLines = [
     "# Auto-synced for Easy Rent Bali LiveKit Agent Worker (DO NOT COMMIT)",
     "# Source: template_kredensial_lokal_jangan_di_commit.md + .env.local",
-    "# Note: Leave ACTIVE_LIVEKIT_PROVIDER unset to use each branch's locked default provider.",
+    "# Note: Leave ACTIVE_LIVEKIT_PROVIDER unset so each branch locks its own default candidate.",
     "",
   ];
-  for (const key of AGENT_INHERIT_KEYS) {
+  const writtenAgentKeys = new Set();
+  for (const key of AGENT_ENV_KEYS) {
+    if (writtenAgentKeys.has(key)) continue;
     const val = merged.get(key);
     if (val && isMeaningfulValue(key, val)) {
+      writtenAgentKeys.add(key);
       agentLines.push(`${key}=${escapeEnvValue(val)}`);
     }
   }
+  const finalAgentText = `${agentLines.join("\n")}\n`;
   mkdirSync(path.dirname(AGENT_ENV_PATH), { recursive: true });
-  writeFileSync(AGENT_ENV_PATH, `${agentLines.join("\n")}\n`, { encoding: "utf8", mode: 0o600 });
+  writeFileSync(AGENT_ENV_PATH, finalAgentText, { encoding: "utf8", mode: 0o600 });
+
+  const agentEnvDuplicates = findDuplicateActiveKeys(finalAgentText);
 
   const report = {
     templateFound,
-    syncedFromTemplate: [...templateValues.keys()],
+    updatedInPlace,
+    appendedKeys,
     configuredKeys: SYNCABLE_KEYS.filter((key) => merged.has(key)),
     missingKeys: SYNCABLE_KEYS.filter((key) => !merged.has(key)),
+    envLocalDuplicates,
+    agentEnvDuplicates,
     hasLunaFallback:
       merged.has("LUNA_API_BASE_URL") &&
       merged.has("LUNA_API_KEY") &&
@@ -201,12 +286,12 @@ export function syncLocalEnv({ quiet = false } = {}) {
   };
 
   if (!quiet) {
-    console.log(`[sync-env] Template: ${report.templateFound ?? "not found"}`);
-    console.log(`[sync-env] Configured keys (${report.configuredKeys.length}): ${report.configuredKeys.join(", ") || "(none)"}`);
-    console.log(`[sync-env] Missing keys (${report.missingKeys.length}): ${report.missingKeys.join(", ") || "(none)"}`);
-    if (report.hasLunaFallback) {
-      console.log("[sync-env] Fallback LLM detected in .env.local: LUNA_API_BASE_URL, LUNA_API_KEY, LUNA_MODEL");
-    }
+    console.log(`[sync-env] Template          : ${report.templateFound ?? "not found"}`);
+    console.log(`[sync-env] Updated in-place  : ${report.updatedInPlace.join(", ") || "(none)"}`);
+    console.log(`[sync-env] Appended new keys : ${report.appendedKeys.join(", ") || "(none)"}`);
+    console.log(`[sync-env] Configured (${report.configuredKeys.length})   : ${report.configuredKeys.join(", ") || "(none)"}`);
+    console.log(`[sync-env] Missing (${report.missingKeys.length})      : ${report.missingKeys.join(", ") || "(none)"}`);
+    console.log(`[sync-env] Duplicate check   : .env.local=${report.envLocalDuplicates.length}, agent/.env=${report.agentEnvDuplicates.length}`);
   }
 
   return report;

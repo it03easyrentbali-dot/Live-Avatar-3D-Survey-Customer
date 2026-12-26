@@ -1,5 +1,12 @@
 """Easy Rent Bali LiveKit Agent worker — Branch 1/4: SpatialReal.
 
+Core unified pipeline (Seksi 2 master plan):
+- Transport : LiveKit Cloud WebRTC
+- STT       : Deepgram `nova-3` (`language="multi"`)
+- LLM       : Shared LLM (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` = `gpt-6-luna`)
+- TTS       : ElevenLabs `eleven_flash_v2_5` (multilingual low-latency)
+- Avatar    : SpatialReal (`livekit-plugins-spatialreal-ai`)
+
 Default provider is locked to `spatialreal` on branch `feat/livekit-1-spatialreal`
 so Head of IT only needs to switch branch and run `npm run dev`.
 """
@@ -46,7 +53,7 @@ def _is_configured(name: str) -> bool:
         return False
     if name == "LIVEKIT_URL":
         return bool(re.match(r"^wss?://[a-zA-Z0-9.-]+", raw))
-    if name.endswith("_URL") or name.endswith("_BASE_URL"):
+    if name.endswith("_URL") or name.endswith("_BASE_URL") or name.endswith("_ORIGIN"):
         return bool(re.match(r"^(https?|wss?)://[a-zA-Z0-9.-]+", raw))
     return True
 
@@ -77,22 +84,38 @@ def inspect_readiness() -> dict[str, Any]:
 
     has_openai = _is_configured("OPENAI_API_KEY")
     has_deepgram = _is_configured("DEEPGRAM_API_KEY")
-    has_cartesia = _is_configured("CARTESIA_API_KEY")
     has_elevenlabs = _is_configured("ELEVENLABS_API_KEY")
-    has_custom_llm = all(_is_configured(k) for k in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"))
+    has_cartesia = _is_configured("CARTESIA_API_KEY")
+    has_shared_llm = all(_is_configured(k) for k in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"))
     has_luna_llm = all(_is_configured(k) for k in ("LUNA_API_BASE_URL", "LUNA_API_KEY", "LUNA_MODEL"))
 
-    stt_name = "deepgram" if has_deepgram else ("openai" if has_openai else None)
-    llm_name = "custom-openai" if has_custom_llm else ("openai" if has_openai else ("luna-fallback" if has_luna_llm else None))
-    tts_name = "cartesia" if has_cartesia else ("elevenlabs" if has_elevenlabs else ("openai" if has_openai else None))
+    stt_name = "deepgram:nova-3(multi)" if has_deepgram else ("openai:gpt-4o-mini-transcribe" if has_openai else None)
+    llm_name = (
+        f"shared-llm:{os.getenv('LLM_MODEL', '').strip()}"
+        if has_shared_llm
+        else (
+            f"openai:{os.getenv('OPENAI_LLM_MODEL', 'gpt-4o-mini').strip() or 'gpt-4o-mini'}"
+            if has_openai
+            else (f"luna-fallback:{os.getenv('LUNA_MODEL', '').strip()}" if has_luna_llm else None)
+        )
+    )
+    tts_name = (
+        f"elevenlabs:{os.getenv('ELEVENLABS_MODEL', 'eleven_flash_v2_5').strip() or 'eleven_flash_v2_5'}"
+        if has_elevenlabs
+        else (
+            f"cartesia:{os.getenv('CARTESIA_MODEL', 'sonic-3').strip() or 'sonic-3'}"
+            if has_cartesia
+            else ("openai:gpt-4o-mini-tts" if has_openai else None)
+        )
+    )
 
     missing_voice: list[str] = []
     if not stt_name:
         missing_voice.append("DEEPGRAM_API_KEY (atau OPENAI_API_KEY)")
     if not llm_name:
-        missing_voice.append("OPENAI_API_KEY (atau LLM_BASE_URL + LLM_API_KEY + LLM_MODEL)")
+        missing_voice.append("LLM_BASE_URL + LLM_API_KEY + LLM_MODEL (atau OPENAI_API_KEY)")
     if not tts_name:
-        missing_voice.append("CARTESIA_API_KEY (atau ELEVENLABS_API_KEY / OPENAI_API_KEY)")
+        missing_voice.append("ELEVENLABS_API_KEY (atau CARTESIA_API_KEY / OPENAI_API_KEY)")
 
     return {
         "provider": provider,
@@ -110,9 +133,15 @@ def inspect_readiness() -> dict[str, Any]:
 def _build_voice_components():
     from livekit.plugins import cartesia, deepgram, elevenlabs, openai
 
-    # STT: Deepgram Nova-3 multilingual (ID + EN) preferred, fallback to OpenAI transcribe
+    # 1. STT: Deepgram nova-3 multilingual (auto code-switching ID/EN/foreign languages)
     if _is_configured("DEEPGRAM_API_KEY"):
-        stt = deepgram.STT(model="nova-3", language="multi")
+        stt = deepgram.STT(
+            model="nova-3",
+            language="multi",
+            api_key=os.environ["DEEPGRAM_API_KEY"].strip(),
+            interim_results=True,
+            punctuate=True,
+        )
         turn_detection: Any = "stt"
     elif _is_configured("OPENAI_API_KEY"):
         stt = openai.STT(model="gpt-4o-mini-transcribe", detect_language=True)
@@ -120,26 +149,45 @@ def _build_voice_components():
     else:
         raise RuntimeError("PROVIDER_UNCONFIGURED: missing STT key (DEEPGRAM_API_KEY or OPENAI_API_KEY)")
 
-    # LLM: explicit LLM_* OpenAI-compatible, else OpenAI, else Luna fallback
+    # 2. LLM: Shared LLM (`sub2api` `gpt-6-luna`) preferred, fallback OpenAI / Luna
     if all(_is_configured(k) for k in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL")):
         llm = openai.LLM(
             model=os.environ["LLM_MODEL"].strip(),
             base_url=_normalize_openai_base_url(os.environ["LLM_BASE_URL"]),
             api_key=os.environ["LLM_API_KEY"].strip(),
+            temperature=0.4,
         )
     elif _is_configured("OPENAI_API_KEY"):
-        llm = openai.LLM(model=os.getenv("OPENAI_LLM_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini")
+        llm = openai.LLM(
+            model=os.getenv("OPENAI_LLM_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini",
+            temperature=0.4,
+        )
     elif all(_is_configured(k) for k in ("LUNA_API_BASE_URL", "LUNA_API_KEY", "LUNA_MODEL")):
         llm = openai.LLM(
             model=os.environ["LUNA_MODEL"].strip(),
             base_url=_normalize_openai_base_url(os.environ["LUNA_API_BASE_URL"]),
             api_key=os.environ["LUNA_API_KEY"].strip(),
+            temperature=0.4,
         )
     else:
-        raise RuntimeError("PROVIDER_UNCONFIGURED: missing LLM key (OPENAI_API_KEY or LLM_*)")
+        raise RuntimeError("PROVIDER_UNCONFIGURED: missing LLM key (LLM_* or OPENAI_API_KEY)")
 
-    # TTS: Cartesia Sonic-3 -> ElevenLabs Turbo v2.5 -> OpenAI TTS
-    if _is_configured("CARTESIA_API_KEY"):
+    # 3. TTS: ElevenLabs `eleven_flash_v2_5` multilingual low-latency (Seksi 2 standard)
+    # Note: livekit-plugins-elevenlabs defaults to ELEVEN_API_KEY, so pass ELEVENLABS_API_KEY explicitly.
+    if _is_configured("ELEVENLABS_API_KEY") or _is_configured("ELEVEN_API_KEY"):
+        eleven_api_key = (
+            os.getenv("ELEVENLABS_API_KEY", "").strip()
+            or os.getenv("ELEVEN_API_KEY", "").strip()
+        )
+        eleven_kwargs: dict[str, Any] = {
+            "api_key": eleven_api_key,
+            "model": os.getenv("ELEVENLABS_MODEL", "eleven_flash_v2_5").strip() or "eleven_flash_v2_5",
+            "auto_mode": True,
+        }
+        if _is_configured("ELEVENLABS_VOICE_ID"):
+            eleven_kwargs["voice_id"] = os.environ["ELEVENLABS_VOICE_ID"].strip()
+        tts = elevenlabs.TTS(**eleven_kwargs)
+    elif _is_configured("CARTESIA_API_KEY"):
         cartesia_kwargs: dict[str, Any] = {
             "model": os.getenv("CARTESIA_MODEL", "sonic-3").strip() or "sonic-3",
             "language": os.getenv("CARTESIA_LANGUAGE", "").strip() or None,
@@ -147,21 +195,16 @@ def _build_voice_components():
         if _is_configured("CARTESIA_VOICE_ID"):
             cartesia_kwargs["voice"] = os.environ["CARTESIA_VOICE_ID"].strip()
         tts = cartesia.TTS(**cartesia_kwargs)
-    elif _is_configured("ELEVENLABS_API_KEY"):
-        eleven_kwargs: dict[str, Any] = {
-            "model": os.getenv("ELEVENLABS_MODEL", "eleven_turbo_v2_5").strip() or "eleven_turbo_v2_5",
-        }
-        if _is_configured("ELEVENLABS_VOICE_ID"):
-            eleven_kwargs["voice_id"] = os.environ["ELEVENLABS_VOICE_ID"].strip()
-        tts = elevenlabs.TTS(**eleven_kwargs)
     elif _is_configured("OPENAI_API_KEY"):
         tts = openai.TTS(
             model="gpt-4o-mini-tts",
             voice=os.getenv("OPENAI_TTS_VOICE", "nova").strip() or "nova",
-            instructions="Speak warmly, naturally, and concisely in Bahasa Indonesia or English matching the text.",
+            instructions="Speak warmly, naturally, and concisely in the exact language of the text.",
         )
     else:
-        raise RuntimeError("PROVIDER_UNCONFIGURED: missing TTS key (CARTESIA_API_KEY, ELEVENLABS_API_KEY, or OPENAI_API_KEY)")
+        raise RuntimeError(
+            "PROVIDER_UNCONFIGURED: missing TTS key (ELEVENLABS_API_KEY, CARTESIA_API_KEY, or OPENAI_API_KEY)"
+        )
 
     return stt, llm, tts, turn_detection
 
@@ -171,7 +214,7 @@ def main() -> None:
         import json
 
         from livekit.agents import Agent, AgentSession  # noqa: F401
-        from livekit.plugins import silero, spatialreal_ai  # noqa: F401
+        from livekit.plugins import deepgram, elevenlabs, openai, silero, spatialreal_ai  # noqa: F401
 
         info = inspect_readiness()
         print(json.dumps(info, indent=2))
@@ -227,7 +270,13 @@ def main() -> None:
         # Uniform apple-to-apple opening greeting across all 4 candidates
         await session.say(UNIFORM_GREETING, allow_interruptions=True, add_to_chat_ctx=True)
 
-    logger.info("Starting Easy Rent LiveKit worker for provider=%s", readiness["provider"])
+    logger.info(
+        "Starting Easy Rent LiveKit worker provider=%s stt=%s llm=%s tts=%s",
+        readiness["provider"],
+        readiness["stt"],
+        readiness["llm"],
+        readiness["tts"],
+    )
     cli.run_app(WorkerOptions(entrypoint_fnc=entrypoint, prewarm_fnc=prewarm))
 
 

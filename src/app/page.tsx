@@ -54,6 +54,7 @@ export default function Home() {
   const [activeProvider, setActiveProvider] = useState<AvatarProviderId | null>(null);
   const [livekitStatus, setLivekitStatus] = useState<LiveKitStatusResponse | null>(null);
   const [livekitOpen, setLivekitOpen] = useState(false);
+  const [gestureAudioCtx, setGestureAudioCtx] = useState<AudioContext | null>(null);
   useEffect(() => {
     let cancelled = false;
     void fetch("/api/livekit/status", { cache: "no-store" })
@@ -90,6 +91,21 @@ export default function Home() {
     setLaunchError(null);
     setAvatarOpen(false);
     setAvatarProvider(null);
+    // Unlock AudioContext inside the first click/tap gesture for Safari iOS & Chrome Android autoplay
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        if (ctx.state === "suspended") {
+          void ctx.resume().catch(() => undefined);
+        }
+        setGestureAudioCtx(ctx);
+      }
+    } catch {
+      setGestureAudioCtx(null);
+    }
     setLivekitOpen(true);
   };
   const closeAssistant = useCallback(() => {
@@ -99,11 +115,15 @@ export default function Home() {
         () => undefined,
       );
     }
+    if (gestureAudioCtx && gestureAudioCtx.state !== "closed") {
+      void gestureAudioCtx.close().catch(() => undefined);
+    }
+    setGestureAudioCtx(null);
     setLivekitOpen(false);
     setAvatarOpen(false);
     setMicRequest(null);
     setAvatarProvider(null);
-  }, [micRequest]);
+  }, [gestureAudioCtx, micRequest]);
 
   const activeLiveKitCandidate =
     livekitStatus?.providers.find((item) => item.id === livekitStatus.activeProvider) ?? null;
@@ -236,7 +256,12 @@ export default function Home() {
         <span className="floating-avatar-icon"><Headphones size={21} aria-hidden="true" /></span><span className="floating-text">Tanya asisten</span><span className="floating-pulse" />
       </button>
       {launchError ? <div className="launch-error" role="alert">{launchError}</div> : null}
-      {livekitOpen ? <EasyRentSpatialRealWidget onClose={closeAssistant} /> : null}
+      {livekitOpen ? (
+        <EasyRentSpatialRealWidget
+          initialAudioContext={gestureAudioCtx}
+          onClose={closeAssistant}
+        />
+      ) : null}
       {avatarOpen && avatarProvider === "anam" && micRequest ? <EasyRentAvatarWidget initialMicRequest={micRequest} onClose={closeAssistant} /> : null}
       {avatarOpen && avatarProvider === "bithuman" ? <EasyRentBitHumanWidget onClose={closeAssistant} /> : null}
       {avatarOpen && avatarProvider === "simli" ? <EasyRentSimliWidget onClose={closeAssistant} /> : null}

@@ -50,6 +50,10 @@ export const LIVEKIT_PROVIDER_CATALOG: readonly LiveKitProviderMeta[] = [
     branchName: "feat/livekit-3-meshlite",
     docsUrl: "https://github.com/meshlite-avatar",
     providerEnvVars: ["MESHLITE_API_KEY", "MESHLITE_AVATAR_ID"],
+    aliases: {
+      MESHLITE_API_KEY: ["MESHLITE_SECRET_KEY"],
+      MESHLITE_AVATAR_ID: ["MESHLITE_AVATAR"],
+    },
   },
   {
     id: "bithuman",
@@ -128,26 +132,26 @@ export function inspectVoicePipelineEnv(): {
     isEnvValueConfigured("LUNA_API_KEY") &&
     isEnvValueConfigured("LUNA_MODEL");
 
-  const stt = hasDeepgram ? "Deepgram Nova-3" : hasOpenAI ? "OpenAI Transcribe" : null;
+  const stt = hasDeepgram ? "Deepgram Nova-3 (multi)" : hasOpenAI ? "OpenAI Transcribe" : null;
   const llm = hasCustomLlm
-    ? "Custom OpenAI-Compatible"
+    ? "Shared LLM (sub2api)"
     : hasOpenAI
       ? "OpenAI"
       : hasLunaLlm
         ? "Luna Fallback"
         : null;
-  const tts = hasCartesia
-    ? "Cartesia Sonic-3"
-    : hasElevenLabs
-      ? "ElevenLabs Turbo v2.5"
+  const tts = hasElevenLabs
+    ? "ElevenLabs Flash v2.5"
+    : hasCartesia
+      ? "Cartesia Sonic-3"
       : hasOpenAI
         ? "OpenAI TTS"
         : null;
 
   const missingVoiceEnvVars: string[] = [];
   if (!stt) missingVoiceEnvVars.push("DEEPGRAM_API_KEY (atau OPENAI_API_KEY)");
-  if (!llm) missingVoiceEnvVars.push("OPENAI_API_KEY (atau LLM_BASE_URL + LLM_API_KEY + LLM_MODEL)");
-  if (!tts) missingVoiceEnvVars.push("CARTESIA_API_KEY (atau ELEVENLABS_API_KEY / OPENAI_API_KEY)");
+  if (!llm) missingVoiceEnvVars.push("LLM_BASE_URL + LLM_API_KEY + LLM_MODEL (atau OPENAI_API_KEY)");
+  if (!tts) missingVoiceEnvVars.push("ELEVENLABS_API_KEY (atau CARTESIA_API_KEY / OPENAI_API_KEY)");
 
   return { stt, llm, tts, missingVoiceEnvVars };
 }

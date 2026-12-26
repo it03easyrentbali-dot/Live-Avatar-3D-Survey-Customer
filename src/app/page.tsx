@@ -26,6 +26,8 @@ import { EasyRentBitHumanWidget } from "@/components/avatar/EasyRentBitHumanWidg
 import { EasyRentBeyondPresenceWidget } from "@/components/avatar/EasyRentBeyondPresenceWidget";
 import { EasyRentSimliWidget } from "@/components/avatar/EasyRentSimliWidget";
 import { EasyRentProtofaceWidget } from "@/components/avatar/EasyRentProtofaceWidget";
+import { EasyRentSpatialRealWidget } from "@/components/avatar/EasyRentSpatialRealWidget";
+import type { LiveKitStatusResponse } from "@/lib/livekit/types";
 import type { AvatarProviderId } from "@/lib/providers/types";
 
 const providerNames: Record<AvatarProviderId, string> = {
@@ -50,58 +52,61 @@ export default function Home() {
   const [avatarProvider, setAvatarProvider] = useState<AvatarProviderId | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [activeProvider, setActiveProvider] = useState<AvatarProviderId | null>(null);
-  const [activeProviderReady, setActiveProviderReady] = useState(false);
-  const [providersLoaded, setProvidersLoaded] = useState(false);
+  const [livekitStatus, setLivekitStatus] = useState<LiveKitStatusResponse | null>(null);
+  const [livekitOpen, setLivekitOpen] = useState(false);
+  const [gestureAudioCtx, setGestureAudioCtx] = useState<AudioContext | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/avatar/providers", { cache: "no-store" })
+    void fetch("/api/livekit/status", { cache: "no-store" })
       .then(async (response) => {
-        if (!response.ok) throw new Error("Status provider belum dapat dimuat.");
-        const status = await response.json() as { activeProvider: AvatarProviderId | null; providers: Array<{ id: AvatarProviderId; ready: boolean; enabled: boolean }> };
+        if (!response.ok) throw new Error("Status LiveKit belum dapat dimuat.");
+        const payload = (await response.json()) as LiveKitStatusResponse;
         if (!cancelled) {
-          setActiveProvider(status.activeProvider);
-          const active = status.providers.find((provider) => provider.id === status.activeProvider);
-          setActiveProviderReady(Boolean(active?.enabled && active.ready));
+          setLivekitStatus(payload);
         }
       })
       .catch((reason: unknown) => {
-        if (!cancelled) setLaunchError(reason instanceof Error ? reason.message : "Status provider belum dapat dimuat.");
+        if (!cancelled) {
+          setLaunchError(
+            reason instanceof Error ? reason.message : "Status LiveKit belum dapat dimuat.",
+          );
+        }
+      });
+    void fetch("/api/avatar/providers", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const status = (await response.json()) as {
+          activeProvider: AvatarProviderId | null;
+        };
+        if (!cancelled) {
+          setActiveProvider(status.activeProvider);
+        }
       })
-      .finally(() => { if (!cancelled) setProvidersLoaded(true); });
-    return () => { cancelled = true; };
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, []);
   const openAssistant = () => {
     setLaunchError(null);
-    if (!providersLoaded) {
-      setLaunchError("Status avatar sedang dimuat. Coba klik lagi sebentar.");
-      return;
+    setAvatarOpen(false);
+    setAvatarProvider(null);
+    // Unlock AudioContext inside the first click/tap gesture for Safari iOS & Chrome Android autoplay
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        if (ctx.state === "suspended") {
+          void ctx.resume().catch(() => undefined);
+        }
+        setGestureAudioCtx(ctx);
+      }
+    } catch {
+      setGestureAudioCtx(null);
     }
-    if (!activeProvider) {
-      setLaunchError("Provider aktif belum dipilih di .env.local.");
-      return;
-    }
-    if (activeProvider === "beyondpresence" && !activeProviderReady) {
-      setLaunchError("Beyond Presence perlu API_KEY_BEYOND_PRESENCE dan BEYOND_PRESENCE_AGENT_ID di .env.local. Salin agent ID dari daftar /api/avatar/beyondpresence/agents setelah key disimpan.");
-      return;
-    }
-    if (activeProvider === "protoface" && !activeProviderReady) {
-      setLaunchError("Percakapan Protoface perlu PROTOFACE_EMBED_ID dari Protoface Dashboard. API key/avatar ID saja belum cukup untuk SDK browser.");
-      return;
-    }
-    if (!activeProviderReady) {
-      setLaunchError("Konfigurasi provider aktif belum lengkap. Periksa .env.local sebelum memulai sesi.");
-      return;
-    }
-    setAvatarProvider(activeProvider);
-    if (activeProvider === "anam" || activeProvider === "beyondpresence") {
-      const request = navigator.mediaDevices?.getUserMedia
-        ? navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
-        : Promise.reject(new Error("Browser ini belum menyediakan akses mikrofon. Gunakan browser versi terbaru."));
-      setMicRequest(request);
-    } else {
-      setMicRequest(null);
-    }
-    setAvatarOpen(true);
+    setLivekitOpen(true);
   };
   const closeAssistant = useCallback(() => {
     if (micRequest) {
@@ -110,10 +115,18 @@ export default function Home() {
         () => undefined,
       );
     }
+    if (gestureAudioCtx && gestureAudioCtx.state !== "closed") {
+      void gestureAudioCtx.close().catch(() => undefined);
+    }
+    setGestureAudioCtx(null);
+    setLivekitOpen(false);
     setAvatarOpen(false);
     setMicRequest(null);
     setAvatarProvider(null);
-  }, [micRequest]);
+  }, [gestureAudioCtx, micRequest]);
+
+  const activeLiveKitCandidate =
+    livekitStatus?.providers.find((item) => item.id === livekitStatus.activeProvider) ?? null;
 
   return (
     <main>
@@ -162,7 +175,34 @@ export default function Home() {
             <span className="route-note-arrow"><ArrowUpRight size={17} aria-hidden="true" /></span>
           </div>
         </div>
-        <div className="benchmark-status-bar" aria-label="Status benchmark avatar"><span className="benchmark-count">4/4</span><span><strong>Benchmark 4 kandidat</strong><small>Evaluasi · penerimaan live terpisah</small></span><span className="benchmark-divider" /><span><strong>Runtime lokal</strong><small>{activeProvider ? providerNames[activeProvider] : "Provider belum dipilih"}</small></span><span className="benchmark-divider" /><span><strong>Protoface</strong><small>Avatar kartun · managed embed</small><button className="benchmark-action-button" type="button" onClick={openAssistant}>Coba kandidat 4/4</button></span></div>
+        <div className="benchmark-status-bar" aria-label="Status evaluasi final LiveKit">
+          <span className="benchmark-count">{activeLiveKitCandidate?.order ?? "1/4"}</span>
+          <span>
+            <strong>Evaluasi Final LiveKit</strong>
+            <small>Branch feat/livekit-1-spatialreal</small>
+          </span>
+          <span className="benchmark-divider" />
+          <span>
+            <strong>{activeLiveKitCandidate?.name ?? "SpatialReal"}</strong>
+            <small>
+              {livekitStatus
+                ? livekitStatus.activeStatus === "READY"
+                  ? "READY · LiveKit + On-Device 3D"
+                  : "PROVIDER_UNCONFIGURED · cek kredensial"
+                : activeProvider
+                  ? `Memuat status (${providerNames[activeProvider]})`
+                  : "Memuat status LiveKit…"}
+            </small>
+          </span>
+          <span className="benchmark-divider" />
+          <span>
+            <strong>Sandbox Lokal</strong>
+            <small>SpatialReal · uji suara &amp; rekam video</small>
+            <button className="benchmark-action-button" type="button" onClick={openAssistant}>
+              Buka SpatialReal 1/4
+            </button>
+          </span>
+        </div>
         <div className="hero-bottom-line"><span>01 — 04</span><span>Jelajah tanpa terburu-buru</span><span>BALI, INDONESIA</span></div>
       </section>
 
@@ -216,6 +256,12 @@ export default function Home() {
         <span className="floating-avatar-icon"><Headphones size={21} aria-hidden="true" /></span><span className="floating-text">Tanya asisten</span><span className="floating-pulse" />
       </button>
       {launchError ? <div className="launch-error" role="alert">{launchError}</div> : null}
+      {livekitOpen ? (
+        <EasyRentSpatialRealWidget
+          initialAudioContext={gestureAudioCtx}
+          onClose={closeAssistant}
+        />
+      ) : null}
       {avatarOpen && avatarProvider === "anam" && micRequest ? <EasyRentAvatarWidget initialMicRequest={micRequest} onClose={closeAssistant} /> : null}
       {avatarOpen && avatarProvider === "bithuman" ? <EasyRentBitHumanWidget onClose={closeAssistant} /> : null}
       {avatarOpen && avatarProvider === "simli" ? <EasyRentSimliWidget onClose={closeAssistant} /> : null}

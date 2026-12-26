@@ -5,7 +5,7 @@ import nextTypescript from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTypescript,
-  globalIgnores([".next/**", "node_modules/**"]),
+  globalIgnores([".next/**", "node_modules/**", "agent/**", "public/_spatialreal/**", "Live_3D_Survey_Customer/**", "tmp/**"]),
 ]);
 
 export default eslintConfig;

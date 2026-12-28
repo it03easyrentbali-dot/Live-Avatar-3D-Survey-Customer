@@ -4,8 +4,8 @@ Core unified pipeline (Seksi 2 master plan):
 - Transport : LiveKit Cloud WebRTC
 - STT       : Deepgram `nova-3` (`language="multi"`)
 - LLM       : Shared LLM (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` = `gpt-6-luna`)
-- TTS       : ElevenLabs `eleven_flash_v2_5` (multilingual low-latency)
-- Avatar    : SpatialReal (`livekit-plugins-spatialreal-ai`)
+- TTS       : ElevenLabs `eleven_flash_v2_5` (`pcm_24000`, male conversational voice)
+- Avatar    : SpatialReal (`livekit-plugins-spatialreal-ai`, native 24kHz sync)
 
 Default provider is locked to `spatialreal` on branch `feat/livekit-1-spatialreal`
 so Head of IT only needs to switch branch and run `npm run dev`.
@@ -31,6 +31,11 @@ from knowledge import UNIFORM_GREETING, build_easyrent_instructions
 # Locked default fallback for branch `feat/livekit-1-spatialreal`
 BRANCH_DEFAULT_LIVEKIT_PROVIDER = "spatialreal"
 VALID_PROVIDERS = {"spatialreal", "simli", "meshlite", "bithuman"}
+
+# Verified male conversational ElevenLabs voice matching the male 3D SpatialReal avatar
+# Eric - Smooth, Trustworthy (male, conversational). Override anytime via ELEVENLABS_VOICE_ID.
+DEFAULT_ELEVENLABS_MALE_VOICE_ID = "cjVigY5qzO86Huf0OWal"
+SPATIALREAL_NATIVE_SAMPLE_RATE = 24000
 
 AGENT_DIR = Path(__file__).resolve().parent
 ROOT_DIR = AGENT_DIR.parent
@@ -76,6 +81,12 @@ def _normalize_openai_base_url(url: str) -> str:
     return f"{cleaned}/v1"
 
 
+def _resolve_elevenlabs_voice_id() -> str:
+    if _is_configured("ELEVENLABS_VOICE_ID"):
+        return os.environ["ELEVENLABS_VOICE_ID"].strip()
+    return DEFAULT_ELEVENLABS_MALE_VOICE_ID
+
+
 def inspect_readiness() -> dict[str, Any]:
     provider = resolve_active_provider()
     missing_core = [k for k in ("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET") if not _is_configured(k)]
@@ -104,12 +115,12 @@ def inspect_readiness() -> dict[str, Any]:
         )
     )
     tts_name = (
-        f"elevenlabs:{os.getenv('ELEVENLABS_MODEL', 'eleven_flash_v2_5').strip() or 'eleven_flash_v2_5'}"
+        f"elevenlabs:{os.getenv('ELEVENLABS_MODEL', 'eleven_flash_v2_5').strip() or 'eleven_flash_v2_5'}:pcm_24000(male)"
         if has_elevenlabs
         else (
             f"cartesia:{os.getenv('CARTESIA_MODEL', 'sonic-3').strip() or 'sonic-3'}"
             if has_cartesia
-            else ("openai:gpt-4o-mini-tts" if has_openai else None)
+            else ("openai:gpt-4o-mini-tts(ash)" if has_openai else None)
         )
     )
 
@@ -128,6 +139,7 @@ def inspect_readiness() -> dict[str, Any]:
         "stt": stt_name,
         "llm": llm_name,
         "tts": tts_name,
+        "elevenlabs_voice_id": _resolve_elevenlabs_voice_id(),
         "missing_core": missing_core,
         "missing_provider": missing_provider,
         "missing_voice": missing_voice,
@@ -136,6 +148,7 @@ def inspect_readiness() -> dict[str, Any]:
 
 def _build_voice_components():
     # 1. STT: Deepgram nova-3 multilingual (auto code-switching ID/EN/foreign languages)
+    # Use 300ms endpointing instead of 25ms default to prevent premature end-of-speech / VAD thrashing.
     if _is_configured("DEEPGRAM_API_KEY"):
         stt = deepgram.STT(
             model="nova-3",
@@ -143,11 +156,10 @@ def _build_voice_components():
             api_key=os.environ["DEEPGRAM_API_KEY"].strip(),
             interim_results=True,
             punctuate=True,
+            endpointing_ms=300,
         )
-        turn_detection: Any = "stt"
     elif _is_configured("OPENAI_API_KEY"):
         stt = openai.STT(model="gpt-4o-mini-transcribe", detect_language=True)
-        turn_detection = None
     else:
         raise RuntimeError("PROVIDER_UNCONFIGURED: missing STT key (DEEPGRAM_API_KEY or OPENAI_API_KEY)")
 
@@ -175,20 +187,22 @@ def _build_voice_components():
         raise RuntimeError("PROVIDER_UNCONFIGURED: missing LLM key (LLM_* or OPENAI_API_KEY)")
 
     # 3. TTS: ElevenLabs `eleven_flash_v2_5` multilingual low-latency (Seksi 2 standard)
-    # Note: livekit-plugins-elevenlabs defaults to ELEVEN_API_KEY, so pass ELEVENLABS_API_KEY explicitly.
+    # - Male voice (`cjVigY5qzO86Huf0OWal` Eric) matches the male 3D SpatialReal character.
+    # - Native `pcm_24000` matches SpatialReal's 24kHz pipeline with zero MP3 decode or resample stutter.
+    # - `chunk_length_schedule` (auto_mode=False) smooths phrase buffering to prevent choppy audio gaps.
     if _is_configured("ELEVENLABS_API_KEY") or _is_configured("ELEVEN_API_KEY"):
         eleven_api_key = (
             os.getenv("ELEVENLABS_API_KEY", "").strip()
             or os.getenv("ELEVEN_API_KEY", "").strip()
         )
-        eleven_kwargs: dict[str, Any] = {
-            "api_key": eleven_api_key,
-            "model": os.getenv("ELEVENLABS_MODEL", "eleven_flash_v2_5").strip() or "eleven_flash_v2_5",
-            "auto_mode": True,
-        }
-        if _is_configured("ELEVENLABS_VOICE_ID"):
-            eleven_kwargs["voice_id"] = os.environ["ELEVENLABS_VOICE_ID"].strip()
-        tts = elevenlabs.TTS(**eleven_kwargs)
+        tts = elevenlabs.TTS(
+            api_key=eleven_api_key,
+            voice_id=_resolve_elevenlabs_voice_id(),
+            model=os.getenv("ELEVENLABS_MODEL", "eleven_flash_v2_5").strip() or "eleven_flash_v2_5",
+            encoding="pcm_24000",
+            auto_mode=False,
+            chunk_length_schedule=[120, 160, 250, 290],
+        )
     elif _is_configured("CARTESIA_API_KEY"):
         cartesia_kwargs: dict[str, Any] = {
             "model": os.getenv("CARTESIA_MODEL", "sonic-3").strip() or "sonic-3",
@@ -200,15 +214,15 @@ def _build_voice_components():
     elif _is_configured("OPENAI_API_KEY"):
         tts = openai.TTS(
             model="gpt-4o-mini-tts",
-            voice=os.getenv("OPENAI_TTS_VOICE", "nova").strip() or "nova",
-            instructions="Speak warmly, naturally, and concisely in the exact language of the text.",
+            voice=os.getenv("OPENAI_TTS_VOICE", "ash").strip() or "ash",
+            instructions="Speak warmly, naturally, and concisely in a friendly male voice matching the exact language of the text.",
         )
     else:
         raise RuntimeError(
             "PROVIDER_UNCONFIGURED: missing TTS key (ELEVENLABS_API_KEY, CARTESIA_API_KEY, or OPENAI_API_KEY)"
         )
 
-    return stt, llm, tts, turn_detection
+    return stt, llm, tts
 
 
 # NOTE: EasyRentAssistant, prewarm, and entrypoint MUST stay at module top-level
@@ -219,7 +233,12 @@ class EasyRentAssistant(Agent):
 
 
 def prewarm(proc: JobProcess) -> None:
-    proc.userdata["vad"] = silero.VAD.load()
+    # Tuned Silero VAD: resilient against laptop speaker echo and faint room noise
+    proc.userdata["vad"] = silero.VAD.load(
+        min_speech_duration=0.15,
+        min_silence_duration=0.65,
+        activation_threshold=0.6,
+    )
 
 
 async def entrypoint(ctx: JobContext) -> None:
@@ -231,23 +250,32 @@ async def entrypoint(ctx: JobContext) -> None:
         )
 
     await ctx.connect(auto_subscribe=AutoSubscribe.AUDIO_ONLY)
-    stt, llm, tts, turn_detection = _build_voice_components()
-    vad = ctx.proc.userdata.get("vad") or silero.VAD.load()
+    stt, llm, tts = _build_voice_components()
+    vad = ctx.proc.userdata.get("vad") or silero.VAD.load(
+        min_speech_duration=0.15,
+        min_silence_duration=0.65,
+        activation_threshold=0.6,
+    )
 
-    session_kwargs: dict[str, Any] = {
-        "vad": vad,
-        "stt": stt,
-        "llm": llm,
-        "tts": tts,
-        "allow_interruptions": True,
-    }
-    if turn_detection is not None:
-        session_kwargs["turn_detection"] = turn_detection
+    # Use VAD turn detection (prevents Deepgram 25ms STT-vs-VAD flushing conflicts)
+    # and require 2+ spoken words / 0.7s speech to interrupt so speaker echo never chops TTS audio.
+    session = AgentSession(
+        vad=vad,
+        stt=stt,
+        llm=llm,
+        tts=tts,
+        turn_detection="vad",
+        min_endpointing_delay=0.6,
+        allow_interruptions=True,
+        min_interruption_duration=0.7,
+        min_interruption_words=2,
+        false_interruption_timeout=1.5,
+        resume_false_interruption=True,
+        aec_warmup_duration=3.0,
+    )
 
-    session = AgentSession(**session_kwargs)
-
-    # Official SpatialReal order: start avatar BEFORE session.start()
-    avatar = spatialreal_ai.AvatarSession()
+    # Official SpatialReal order: start avatar BEFORE session.start(), locked to native 24kHz
+    avatar = spatialreal_ai.AvatarSession(sample_rate=SPATIALREAL_NATIVE_SAMPLE_RATE)
     await avatar.start(session, room=ctx.room)
 
     await session.start(agent=EasyRentAssistant(), room=ctx.room)
@@ -275,11 +303,12 @@ def main() -> None:
         sys.exit(2)
 
     logger.info(
-        "Starting Easy Rent LiveKit worker provider=%s stt=%s llm=%s tts=%s",
+        "Starting Easy Rent LiveKit worker provider=%s stt=%s llm=%s tts=%s voice=%s",
         readiness["provider"],
         readiness["stt"],
         readiness["llm"],
         readiness["tts"],
+        readiness["elevenlabs_voice_id"],
     )
     cli.run_app(WorkerOptions(entrypoint_fnc=entrypoint, prewarm_fnc=prewarm))
 

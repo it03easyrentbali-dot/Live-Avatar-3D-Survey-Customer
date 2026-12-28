@@ -1,18 +1,19 @@
-"""Easy Rent Bali LiveKit Agent worker — Branch 1/4: SpatialReal.
+"""Easy Rent Bali LiveKit Agent worker — Branch 2/4: Simli (LiveKit).
 
-Core unified pipeline (Seksi 2 master plan):
-- Transport : LiveKit Cloud WebRTC
-- STT       : Deepgram `nova-3` (`language="multi"`)
+Core unified pipeline (Seksi 2 master plan — identical to Branch 1/4 for apple-to-apple eval):
+- Transport : LiveKit Cloud WebRTC (explicit agent_name="easyrent-simli")
+- STT       : Deepgram `nova-3` (`language="multi"`, `endpointing_ms=300`)
 - LLM       : Shared LLM (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` = `gpt-6-luna`)
-- TTS       : ElevenLabs `eleven_flash_v2_5` (`pcm_24000`, male conversational voice)
-- Avatar    : SpatialReal (`livekit-plugins-spatialreal-ai`, native 24kHz sync)
+- TTS       : ElevenLabs `eleven_flash_v2_5` (`pcm_24000`, male conversational voice `Eric`)
+- Avatar    : Simli (`livekit-plugins-simli`, `simli.AvatarSession`)
 
-Default provider is locked to `spatialreal` on branch `feat/livekit-1-spatialreal`
+Default provider is locked to `simli` on branch `feat/livekit-2-simli`
 so Head of IT only needs to switch branch and run `npm run dev`.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -24,18 +25,18 @@ from typing import Any
 
 from dotenv import load_dotenv
 from livekit.agents import Agent, AgentSession, AutoSubscribe, JobContext, JobProcess, WorkerOptions, cli
-from livekit.plugins import cartesia, deepgram, elevenlabs, openai, silero, spatialreal_ai
+from livekit.plugins import cartesia, deepgram, elevenlabs, openai, silero, simli
 
 from knowledge import UNIFORM_GREETING, build_easyrent_instructions
 
-# Locked default fallback for branch `feat/livekit-1-spatialreal`
-BRANCH_DEFAULT_LIVEKIT_PROVIDER = "spatialreal"
+# Locked default fallback & explicit agent dispatch name for branch `feat/livekit-2-simli`
+BRANCH_DEFAULT_LIVEKIT_PROVIDER = "simli"
+AGENT_NAME = "easyrent-simli"
 VALID_PROVIDERS = {"spatialreal", "simli", "meshlite", "bithuman"}
 
-# Verified male conversational ElevenLabs voice matching the male 3D SpatialReal avatar
+# Verified male conversational ElevenLabs voice (identical across branches for apple-to-apple eval)
 # Eric - Smooth, Trustworthy (male, conversational). Override anytime via ELEVENLABS_VOICE_ID.
 DEFAULT_ELEVENLABS_MALE_VOICE_ID = "cjVigY5qzO86Huf0OWal"
-SPATIALREAL_NATIVE_SAMPLE_RATE = 24000
 
 AGENT_DIR = Path(__file__).resolve().parent
 ROOT_DIR = AGENT_DIR.parent
@@ -87,15 +88,22 @@ def _resolve_elevenlabs_voice_id() -> str:
     return DEFAULT_ELEVENLABS_MALE_VOICE_ID
 
 
+def _resolve_simli_credentials() -> tuple[str, str]:
+    api_key = os.getenv("SIMLI_API_KEY", "").strip()
+    face_id = os.getenv("SIMLI_FACE_ID", "").strip() or os.getenv("FACE_ID_SIMLI", "").strip()
+    return api_key, face_id
+
+
 def inspect_readiness() -> dict[str, Any]:
     provider = resolve_active_provider()
     missing_core = [k for k in ("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET") if not _is_configured(k)]
 
     missing_provider: list[str] = []
-    if provider == "spatialreal":
-        missing_provider = [
-            k for k in ("SPATIALREAL_API_KEY", "SPATIALREAL_APP_ID", "SPATIALREAL_AVATAR_ID") if not _is_configured(k)
-        ]
+    if provider == "simli":
+        if not _is_configured("SIMLI_API_KEY"):
+            missing_provider.append("SIMLI_API_KEY")
+        if not (_is_configured("SIMLI_FACE_ID") or _is_configured("FACE_ID_SIMLI")):
+            missing_provider.append("SIMLI_FACE_ID")
 
     has_openai = _is_configured("OPENAI_API_KEY")
     has_deepgram = _is_configured("DEEPGRAM_API_KEY")
@@ -135,6 +143,7 @@ def inspect_readiness() -> dict[str, Any]:
     return {
         "provider": provider,
         "branch_default": BRANCH_DEFAULT_LIVEKIT_PROVIDER,
+        "agent_name": AGENT_NAME,
         "ready": not (missing_core or missing_provider or missing_voice),
         "stt": stt_name,
         "llm": llm_name,
@@ -148,7 +157,6 @@ def inspect_readiness() -> dict[str, Any]:
 
 def _build_voice_components():
     # 1. STT: Deepgram nova-3 multilingual (auto code-switching ID/EN/foreign languages)
-    # Use 300ms endpointing instead of 25ms default to prevent premature end-of-speech / VAD thrashing.
     if _is_configured("DEEPGRAM_API_KEY"):
         stt = deepgram.STT(
             model="nova-3",
@@ -187,9 +195,7 @@ def _build_voice_components():
         raise RuntimeError("PROVIDER_UNCONFIGURED: missing LLM key (LLM_* or OPENAI_API_KEY)")
 
     # 3. TTS: ElevenLabs `eleven_flash_v2_5` multilingual low-latency (Seksi 2 standard)
-    # - Male voice (`cjVigY5qzO86Huf0OWal` Eric) matches the male 3D SpatialReal character.
-    # - Native `pcm_24000` matches SpatialReal's 24kHz pipeline with zero MP3 decode or resample stutter.
-    # - `chunk_length_schedule` (auto_mode=False) smooths phrase buffering to prevent choppy audio gaps.
+    # Identical male voice (`Eric`) + smooth PCM chunk schedule across all 4 branches.
     if _is_configured("ELEVENLABS_API_KEY") or _is_configured("ELEVEN_API_KEY"):
         eleven_api_key = (
             os.getenv("ELEVENLABS_API_KEY", "").strip()
@@ -233,7 +239,6 @@ class EasyRentAssistant(Agent):
 
 
 def prewarm(proc: JobProcess) -> None:
-    # Tuned Silero VAD: resilient against laptop speaker echo and faint room noise
     proc.userdata["vad"] = silero.VAD.load(
         min_speech_duration=0.15,
         min_silence_duration=0.65,
@@ -243,11 +248,15 @@ def prewarm(proc: JobProcess) -> None:
 
 async def entrypoint(ctx: JobContext) -> None:
     provider = resolve_active_provider()
-    if provider != "spatialreal":
+    if provider != "simli":
         raise RuntimeError(
-            f"Branch feat/livekit-1-spatialreal only runs SpatialReal (active={provider}). "
+            f"Branch feat/livekit-2-simli only runs Simli (active={provider}). "
             "Switch to the target candidate branch."
         )
+
+    simli_api_key, simli_face_id = _resolve_simli_credentials()
+    if not simli_api_key or not simli_face_id:
+        raise RuntimeError("PROVIDER_UNCONFIGURED: SIMLI_API_KEY and SIMLI_FACE_ID are required.")
 
     await ctx.connect(auto_subscribe=AutoSubscribe.AUDIO_ONLY)
     stt, llm, tts = _build_voice_components()
@@ -257,8 +266,6 @@ async def entrypoint(ctx: JobContext) -> None:
         activation_threshold=0.6,
     )
 
-    # Use VAD turn detection (prevents Deepgram 25ms STT-vs-VAD flushing conflicts)
-    # and require 2+ spoken words / 0.7s speech to interrupt so speaker echo never chops TTS audio.
     session = AgentSession(
         vad=vad,
         stt=stt,
@@ -274,18 +281,35 @@ async def entrypoint(ctx: JobContext) -> None:
         aec_warmup_duration=3.0,
     )
 
-    # Official SpatialReal order: start avatar BEFORE session.start(), locked to native 24kHz
-    avatar = spatialreal_ai.AvatarSession(sample_rate=SPATIALREAL_NATIVE_SAMPLE_RATE)
+    # Support explicit UI "Interupsi" button over LiveKit DataChannel in addition to voice barge-in
+    @ctx.room.on("data_received")
+    def _on_data_received(packet: Any) -> None:
+        try:
+            payload = json.loads(packet.data.decode("utf-8"))
+            if isinstance(payload, dict) and payload.get("type") == "interrupt":
+                session.interrupt()
+        except Exception:
+            pass
+
+    # Official Simli LiveKit order: start Simli AvatarSession BEFORE session.start()
+    simli_config = simli.SimliConfig(
+        api_key=simli_api_key,
+        face_id=simli_face_id,
+        max_session_length=600,
+        max_idle_time=90,
+    )
+    avatar = simli.AvatarSession(simli_config=simli_config)
     await avatar.start(session, room=ctx.room)
 
     await session.start(agent=EasyRentAssistant(), room=ctx.room)
+    # Brief settle so client browser attaches Simli video & audio tracks before greeting starts
+    await asyncio.sleep(0.4)
     # Uniform apple-to-apple opening greeting across all 4 candidates
     await session.say(UNIFORM_GREETING, allow_interruptions=True, add_to_chat_ctx=True)
 
 
 def main() -> None:
     if "--check" in sys.argv:
-        # Verify multiprocessing forkserver picklability of worker callbacks
         pickle.dumps(prewarm)
         pickle.dumps(entrypoint)
         info = inspect_readiness()
@@ -303,14 +327,21 @@ def main() -> None:
         sys.exit(2)
 
     logger.info(
-        "Starting Easy Rent LiveKit worker provider=%s stt=%s llm=%s tts=%s voice=%s",
+        "Starting Easy Rent LiveKit worker agent_name=%s provider=%s stt=%s llm=%s tts=%s voice=%s",
+        AGENT_NAME,
         readiness["provider"],
         readiness["stt"],
         readiness["llm"],
         readiness["tts"],
         readiness["elevenlabs_voice_id"],
     )
-    cli.run_app(WorkerOptions(entrypoint_fnc=entrypoint, prewarm_fnc=prewarm))
+    cli.run_app(
+        WorkerOptions(
+            entrypoint_fnc=entrypoint,
+            prewarm_fnc=prewarm,
+            agent_name=AGENT_NAME,
+        )
+    )
 
 
 if __name__ == "__main__":

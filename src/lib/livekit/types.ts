@@ -48,3 +48,15 @@ export type SpatialRealSessionPayload = {
     greeting: string;
   };
 };
+
+export type SimliLiveKitSessionPayload = {
+  provider: "simli";
+  session: {
+    url: string;
+    roomName: string;
+    roomToken: string;
+    participantIdentity: string;
+    agentName: string;
+    greeting: string;
+  };
+};

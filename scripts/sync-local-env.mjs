@@ -6,6 +6,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "..");
 
+// Locked branch candidate synced into ACTIVE_AVATAR_PROVIDER in-place (non-destructive, 0 duplicates).
+const BRANCH_ACTIVE_PROVIDER = "simli";
+
 const TEMPLATE_FILES = [
   path.join(ROOT_DIR, "template_kredensial_lokal_jangan_di_commit.md"),
   path.join(ROOT_DIR, "local_secrets_livekit_avatar.md"),
@@ -176,6 +179,9 @@ export function syncLocalEnv({ quiet = false } = {}) {
     }
     break;
   }
+
+  // Ensure ACTIVE_AVATAR_PROVIDER in .env.local tracks this branch's candidate in-place (0 duplicates)
+  templateValues.set("ACTIVE_AVATAR_PROVIDER", BRANCH_ACTIVE_PROVIDER);
 
   const existingLocalText = existsSync(ENV_LOCAL_PATH)
     ? readFileSync(ENV_LOCAL_PATH, "utf8")

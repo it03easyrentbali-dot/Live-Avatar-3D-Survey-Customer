@@ -1,6 +1,6 @@
-# Easy Rent Bali — LiveKit Agent Worker (Branch 1/4: SpatialReal)
+# Easy Rent Bali — LiveKit Agent Worker (Branch 2/4: Simli)
 
-Worker Python ini menghubungkan pipeline suara LiveKit Agents (Silero VAD + STT + LLM + TTS) dengan plugin resmi **`livekit-plugins-spatialreal-ai`**.
+Worker Python ini menghubungkan pipeline suara LiveKit Agents seragam (Silero VAD + Deepgram `nova-3` multi + Shared LLM `gpt-6-luna` + ElevenLabs `eleven_flash_v2_5` male `Eric`) dengan plugin resmi **`livekit-plugins-simli`**.
 
 ## Setup Cepat (Satu Kali)
 
@@ -25,8 +25,8 @@ npm run dev
 ```
 
 Perintah `npm run dev` (dan `bun run dev`) otomatis:
-1. Menyinkronkan kredensial terisi dari `template_kredensial_lokal_jangan_di_commit.md` ke `.env.local` dan `agent/.env` tanpa mencetak secret.
-2. Mengunci fallback default provider branch ini ke `spatialreal`.
+1. Menyinkronkan kredensial terisi dari `template_kredensial_lokal_jangan_di_commit.md` ke `.env.local` (in-place, 0 duplikat) dan `agent/.env` tanpa mencetak secret.
+2. Mengunci fallback default provider branch ini ke `simli` (`agent_name="easyrent-simli"`).
 3. Menyalakan frontend Next.js + worker LiveKit Agent secara bersamaan.
 
 ## Verifikasi Environment (Tanpa Koneksi LiveKit)

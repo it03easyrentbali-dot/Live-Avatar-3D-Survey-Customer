@@ -8,9 +8,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "..");
 
-const BRANCH_NAME = "feat/livekit-1-spatialreal";
-const BRANCH_DEFAULT_PROVIDER = "spatialreal";
-const CANDIDATE_LABEL = "1/4 — SpatialReal (LiveKit On-Device 3D Avatar)";
+const BRANCH_NAME = "feat/livekit-2-simli";
+const BRANCH_DEFAULT_PROVIDER = "simli";
+const CANDIDATE_LABEL = "2/4 — Simli (LiveKit Real-Time Video Avatar)";
 const HOST = process.env.HOST?.trim() || "127.0.0.1";
 const PORT = process.env.PORT?.trim() || "3000";
 const AGENT_ONLY = process.argv.includes("--agent-only");
@@ -49,9 +49,12 @@ function inspectStatus(envMap) {
   const missingCore = ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"].filter(
     (k) => !envMap.has(k),
   );
-  const missingProvider = (PROVIDER_ENV_REQUIREMENTS[activeProvider] ?? []).filter(
-    (k) => !envMap.has(k),
-  );
+  const missingProvider = (PROVIDER_ENV_REQUIREMENTS[activeProvider] ?? []).filter((k) => {
+    if (k === "SIMLI_FACE_ID") {
+      return !envMap.has("SIMLI_FACE_ID") && !envMap.has("FACE_ID_SIMLI");
+    }
+    return !envMap.has(k);
+  });
 
   const hasOpenAI = envMap.has("OPENAI_API_KEY");
   const hasDeepgram = envMap.has("DEEPGRAM_API_KEY");

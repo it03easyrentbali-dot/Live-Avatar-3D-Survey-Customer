@@ -27,7 +27,7 @@ const venvPython =
     ? path.join(AGENT_DIR, ".venv", "Scripts", "python.exe")
     : path.join(AGENT_DIR, ".venv", "bin", "python");
 
-console.log("[agent:setup] Memasang dependencies LiveKit Agents + SpatialReal plugin ...");
+console.log("[agent:setup] Memasang dependencies LiveKit Agents + Simli plugin ...");
 if (!run("uv", ["pip", "install", "--python", venvPython, "-r", "pyproject.toml"])) {
   process.exit(1);
 }

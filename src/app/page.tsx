@@ -26,7 +26,7 @@ import { EasyRentBitHumanWidget } from "@/components/avatar/EasyRentBitHumanWidg
 import { EasyRentBeyondPresenceWidget } from "@/components/avatar/EasyRentBeyondPresenceWidget";
 import { EasyRentSimliWidget } from "@/components/avatar/EasyRentSimliWidget";
 import { EasyRentProtofaceWidget } from "@/components/avatar/EasyRentProtofaceWidget";
-import { EasyRentSpatialRealWidget } from "@/components/avatar/EasyRentSpatialRealWidget";
+import { EasyRentSimliLiveKitWidget } from "@/components/avatar/EasyRentSimliLiveKitWidget";
 import type { LiveKitStatusResponse } from "@/lib/livekit/types";
 import type { AvatarProviderId } from "@/lib/providers/types";
 
@@ -176,18 +176,18 @@ export default function Home() {
           </div>
         </div>
         <div className="benchmark-status-bar" aria-label="Status evaluasi final LiveKit">
-          <span className="benchmark-count">{activeLiveKitCandidate?.order ?? "1/4"}</span>
+          <span className="benchmark-count">{activeLiveKitCandidate?.order ?? "2/4"}</span>
           <span>
             <strong>Evaluasi Final LiveKit</strong>
-            <small>Branch feat/livekit-1-spatialreal</small>
+            <small>Branch feat/livekit-2-simli</small>
           </span>
           <span className="benchmark-divider" />
           <span>
-            <strong>{activeLiveKitCandidate?.name ?? "SpatialReal"}</strong>
+            <strong>{activeLiveKitCandidate?.name ?? "Simli (LiveKit)"}</strong>
             <small>
               {livekitStatus
                 ? livekitStatus.activeStatus === "READY"
-                  ? "READY · LiveKit + On-Device 3D"
+                  ? "READY · LiveKit + Real-Time Video"
                   : "PROVIDER_UNCONFIGURED · cek kredensial"
                 : activeProvider
                   ? `Memuat status (${providerNames[activeProvider]})`
@@ -197,9 +197,9 @@ export default function Home() {
           <span className="benchmark-divider" />
           <span>
             <strong>Sandbox Lokal</strong>
-            <small>SpatialReal · uji suara &amp; rekam video</small>
+            <small>Simli · uji suara &amp; rekam video</small>
             <button className="benchmark-action-button" type="button" onClick={openAssistant}>
-              Buka SpatialReal 1/4
+              Buka Simli 2/4
             </button>
           </span>
         </div>
@@ -257,7 +257,7 @@ export default function Home() {
       </button>
       {launchError ? <div className="launch-error" role="alert">{launchError}</div> : null}
       {livekitOpen ? (
-        <EasyRentSpatialRealWidget
+        <EasyRentSimliLiveKitWidget
           initialAudioContext={gestureAudioCtx}
           onClose={closeAssistant}
         />

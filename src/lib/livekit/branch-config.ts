@@ -1,15 +1,17 @@
 import type { LiveKitProviderId } from "@/lib/livekit/types";
 
 /**
- * Locked branch fallback provider for `feat/livekit-1-spatialreal`.
- * Head of IT only needs to `git checkout feat/livekit-1-spatialreal` and run `npm run dev`
+ * Locked branch fallback provider for `feat/livekit-2-simli`.
+ * Head of IT only needs to `git checkout feat/livekit-2-simli` and run `npm run dev`
  * without manually changing `ACTIVE_LIVEKIT_PROVIDER` in `.env.local`.
  */
-export const BRANCH_DEFAULT_LIVEKIT_PROVIDER: LiveKitProviderId = "spatialreal";
+export const BRANCH_DEFAULT_LIVEKIT_PROVIDER: LiveKitProviderId = "simli";
 
 export const BRANCH_IMPLEMENTED_PROVIDERS: ReadonlySet<LiveKitProviderId> = new Set([
-  "spatialreal",
+  "simli",
 ]);
+
+export const SIMLI_AGENT_NAME = "easyrent-simli";
 
 export const UNIFORM_GREETING = "Hey selamat datang, apakah ada yang bisa dibantu?";
 

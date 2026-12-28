@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
-from livekit.agents import Agent, AgentSession, AutoSubscribe, JobContext, JobProcess, WorkerOptions, cli
+from livekit.agents import Agent, AgentSession, AutoSubscribe, JobContext, JobProcess, WorkerOptions, cli, room_io
 from livekit.plugins import cartesia, deepgram, elevenlabs, openai, silero, simli
 
 from knowledge import UNIFORM_GREETING, build_easyrent_instructions
@@ -301,7 +301,11 @@ async def entrypoint(ctx: JobContext) -> None:
     avatar = simli.AvatarSession(simli_config=simli_config)
     await avatar.start(session, room=ctx.room)
 
-    await session.start(agent=EasyRentAssistant(), room=ctx.room)
+    await session.start(
+        agent=EasyRentAssistant(),
+        room=ctx.room,
+        room_options=room_io.RoomOptions(text_input=True),
+    )
     # Brief settle so client browser attaches Simli video & audio tracks before greeting starts
     await asyncio.sleep(0.4)
     # Uniform apple-to-apple opening greeting across all 4 candidates

@@ -24,6 +24,7 @@ import {
   MicOff,
   Play,
   RotateCcw,
+  SendHorizontal,
   Sparkles,
   Square,
   Volume2,
@@ -130,6 +131,7 @@ export function EasyRentSimliLiveKitWidget({
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const mobileTranscriptEndRef = useRef<HTMLDivElement>(null);
   const generationRef = useRef(0);
+  const promptSeqRef = useRef(0);
 
   const [phase, setPhase] = useState<ConnectionPhase>("loading");
   const [activity, setActivity] = useState<AiActivity>("idle");
@@ -145,7 +147,8 @@ export function EasyRentSimliLiveKitWidget({
   const [joinMs, setJoinMs] = useState<number | null>(null);
   const [videoMs, setVideoMs] = useState<number | null>(null);
   const [messages, setMessages] = useState<TranscriptItem[]>([]);
-  const [copiedQuestion, setCopiedQuestion] = useState<string | null>(null);
+  const [sendingQuestion, setSendingQuestion] = useState<string | null>(null);
+  const [sentQuestion, setSentQuestion] = useState<string | null>(null);
 
   const stopMicMeter = useCallback(() => {
     meterCleanupRef.current?.();
@@ -614,13 +617,54 @@ export function EasyRentSimliLiveKitWidget({
     setActivity("listening");
   };
 
-  const copyPrompt = async (question: string) => {
+  const sendTemplatePrompt = async (question: string) => {
+    const room = roomRef.current;
+    if (!room || phase !== "live") {
+      try {
+        await navigator.clipboard.writeText(question);
+        setSentQuestion(question);
+        window.setTimeout(() => setSentQuestion(null), 1500);
+        setNotice(
+          "Pertanyaan disalin. Klik Mulai di bawah terlebih dahulu agar klik template langsung dikirim ke avatar.",
+        );
+      } catch {
+        setNotice("Klik Mulai di bawah terlebih dahulu untuk mengirim pertanyaan ke avatar.");
+      }
+      return;
+    }
+
+    if (sendingQuestion) return;
+
+    setNotice(null);
+    setSendingQuestion(question);
     try {
-      await navigator.clipboard.writeText(question);
-      setCopiedQuestion(question);
-      window.setTimeout(() => setCopiedQuestion(null), 1500);
-    } catch {
-      setNotice("Clipboard tidak tersedia. Ucapkan langsung pertanyaan tersebut ke mikrofon.");
+      const ctx = createUnlockedAudioContext(audioCtxRef.current);
+      if (ctx) {
+        audioCtxRef.current = ctx;
+        if (ctx.state === "suspended") {
+          await ctx.resume().catch(() => undefined);
+        }
+      }
+      await room.startAudio().catch(() => {
+        setAudioBlocked(true);
+      });
+
+      const streamInfo = await room.localParticipant.sendText(question, { topic: "lk.chat" });
+      promptSeqRef.current += 1;
+      const messageId = streamInfo?.id ? `prompt-${streamInfo.id}` : `prompt-${promptSeqRef.current}`;
+      upsertTranscript(messageId, "user", question, true);
+      setActivity("thinking");
+      setSentQuestion(question);
+      if (drawerOpen) {
+        setDrawerOpen(false);
+      }
+      window.setTimeout(() => {
+        setSentQuestion((current) => (current === question ? null : current));
+      }, 1500);
+    } catch (reason: unknown) {
+      setNotice(`Gagal mengirim pertanyaan ke avatar: ${describeError(reason)}`);
+    } finally {
+      setSendingQuestion(null);
     }
   };
 
@@ -926,20 +970,34 @@ export function EasyRentSimliLiveKitWidget({
                 </div>
 
                 <div className="suggestion-area">
-                  <p>3 Pertanyaan Uji Wajib (Video Record)</p>
+                  <p>
+                    {isLive
+                      ? "3 Pertanyaan Uji Wajib (Klik untuk Kirim Langsung)"
+                      : "3 Pertanyaan Uji Wajib (Video Record)"}
+                  </p>
                   <div className="suggestion-list">
                     {MANDATORY_TEST_QUESTIONS.map((question, index) => (
                       <button
                         className="suggestion-chip"
                         type="button"
                         key={question}
-                        onClick={() => void copyPrompt(question)}
+                        disabled={sendingQuestion !== null}
+                        onClick={() => void sendTemplatePrompt(question)}
+                        title={
+                          isLive
+                            ? "Klik untuk kirim langsung ke avatar tanpa berbicara"
+                            : "Salin pertanyaan (klik Mulai dulu untuk kirim langsung)"
+                        }
                       >
                         <span>
                           {index + 1}. {question}
                         </span>
-                        {copiedQuestion === question ? (
-                          <Check size={13} aria-label="Tersalin" />
+                        {sendingQuestion === question ? (
+                          <LoaderCircle size={13} className="spin" aria-label="Mengirim" />
+                        ) : sentQuestion === question ? (
+                          <Check size={13} aria-label={isLive ? "Terkirim" : "Tersalin"} />
+                        ) : isLive ? (
+                          <SendHorizontal size={13} aria-label="Kirim ke avatar" />
                         ) : (
                           <Copy size={13} aria-label="Salin pertanyaan" />
                         )}
@@ -1126,20 +1184,29 @@ export function EasyRentSimliLiveKitWidget({
                     </div>
 
                     <div className="suggestion-area">
-                      <p>Naskah Uji Wajib (ketuk untuk salin)</p>
+                      <p>
+                        {isLive
+                          ? "Naskah Uji Wajib (ketuk untuk kirim langsung ke avatar)"
+                          : "Naskah Uji Wajib (ketuk untuk salin)"}
+                      </p>
                       <div className="suggestion-list">
                         {MANDATORY_TEST_QUESTIONS.map((question, index) => (
                           <button
                             className="suggestion-chip lk-mobile-chip"
                             type="button"
                             key={question}
-                            onClick={() => void copyPrompt(question)}
+                            disabled={sendingQuestion !== null}
+                            onClick={() => void sendTemplatePrompt(question)}
                           >
                             <span>
                               {index + 1}. {question}
                             </span>
-                            {copiedQuestion === question ? (
-                              <Check size={14} aria-label="Tersalin" />
+                            {sendingQuestion === question ? (
+                              <LoaderCircle size={14} className="spin" aria-label="Mengirim" />
+                            ) : sentQuestion === question ? (
+                              <Check size={14} aria-label={isLive ? "Terkirim" : "Tersalin"} />
+                            ) : isLive ? (
+                              <SendHorizontal size={14} aria-label="Kirim ke avatar" />
                             ) : (
                               <Copy size={14} aria-label="Salin" />
                             )}

@@ -37,6 +37,7 @@ import {
   UNIFORM_GREETING,
 } from "@/lib/livekit/branch-config";
 import type { SimliLiveKitSessionPayload } from "@/lib/livekit/types";
+import { isSimliAvatarPublisher } from "@/lib/livekit/simli-media";
 
 type ConnectionPhase =
   | "loading"
@@ -441,8 +442,11 @@ export function EasyRentSimliLiveKitWidget({
 
     room.on(
       RoomEvent.TrackSubscribed,
-      (track: RemoteTrack, publication: RemoteTrackPublication) => {
+      (track: RemoteTrack, publication: RemoteTrackPublication, participant: Participant) => {
         if (generation !== generationRef.current) return;
+        // Only the official avatar owns the synchronized audio/video pair.
+        // Another remote publisher must never replace its audio element mid-speech.
+        if (!isSimliAvatarPublisher(participant.identity)) return;
         if (track.kind === Track.Kind.Video && videoRef.current) {
           publication.setVideoQuality(VideoQuality.HIGH);
           const videoTrack = track as RemoteVideoTrack;

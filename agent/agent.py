@@ -4,7 +4,7 @@ Core unified pipeline (Seksi 2 master plan — identical to Branch 1/4 for apple
 - Transport : LiveKit Cloud WebRTC (explicit agent_name="easyrent-simli")
 - STT       : Deepgram `nova-3` (`language="multi"`, `endpointing_ms=300`)
 - LLM       : Shared LLM (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` = `gpt-6-luna`)
-- TTS       : ElevenLabs `eleven_flash_v2_5` (`pcm_24000`, male conversational voice `Eric`)
+- TTS       : ElevenLabs `eleven_flash_v2_5` (native Simli `pcm_16000`, same voice `Eric`)
 - Avatar    : Simli (`livekit-plugins-simli`, `simli.AvatarSession`)
 
 Default provider is locked to `simli` on branch `feat/livekit-2-simli`
@@ -28,6 +28,7 @@ from livekit.agents import Agent, AgentSession, AutoSubscribe, JobContext, JobPr
 from livekit.plugins import cartesia, deepgram, elevenlabs, openai, silero, simli
 
 from knowledge import UNIFORM_GREETING, build_easyrent_instructions
+from simli_audio_policy import SIMLI_TTS_ENCODING, simli_turn_handling
 
 # Locked default fallback & explicit agent dispatch name for branch `feat/livekit-2-simli`
 BRANCH_DEFAULT_LIVEKIT_PROVIDER = "simli"
@@ -123,7 +124,7 @@ def inspect_readiness() -> dict[str, Any]:
         )
     )
     tts_name = (
-        f"elevenlabs:{os.getenv('ELEVENLABS_MODEL', 'eleven_flash_v2_5').strip() or 'eleven_flash_v2_5'}:pcm_24000(male)"
+        f"elevenlabs:{os.getenv('ELEVENLABS_MODEL', 'eleven_flash_v2_5').strip() or 'eleven_flash_v2_5'}:{SIMLI_TTS_ENCODING}(male)"
         if has_elevenlabs
         else (
             f"cartesia:{os.getenv('CARTESIA_MODEL', 'sonic-3').strip() or 'sonic-3'}"
@@ -205,7 +206,9 @@ def _build_voice_components():
             api_key=eleven_api_key,
             voice_id=_resolve_elevenlabs_voice_id(),
             model=os.getenv("ELEVENLABS_MODEL", "eleven_flash_v2_5").strip() or "eleven_flash_v2_5",
-            encoding="pcm_24000",
+            # Adapter-specific transport format; model, voice and chunk schedule stay shared.
+            # LiveKit already resamples 24kHz correctly, but native PCM removes that stage.
+            encoding=SIMLI_TTS_ENCODING,
             auto_mode=False,
             chunk_length_schedule=[120, 160, 250, 290],
         )
@@ -271,13 +274,9 @@ async def entrypoint(ctx: JobContext) -> None:
         stt=stt,
         llm=llm,
         tts=tts,
-        turn_detection="vad",
-        min_endpointing_delay=0.6,
-        allow_interruptions=True,
-        min_interruption_duration=0.7,
-        min_interruption_words=2,
-        false_interruption_timeout=1.5,
-        resume_false_interruption=True,
+        # Endpointing VAD alone does not select VAD interruption detection in dev.
+        # Simli's DataStreamAudioOutput cannot pause/resume a false interruption.
+        turn_handling=simli_turn_handling(),
         aec_warmup_duration=3.0,
     )
 

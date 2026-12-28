@@ -103,6 +103,17 @@ Setiap kandidat diuji pada **Desktop** dan **Mobile (DevTools Mobile Viewport `3
 * **Fase 3 — Branch 3/4 (`feat/livekit-3-meshlite`):** Implementasi MeshLite + Dual Design (Desktop & Mobile) + Voice Pipeline Multilingual → Verifikasi → Uji & Rekam.
 * **Fase 4 — Branch 4/4 (`feat/livekit-4-bithuman`):** Implementasi bitHuman + Dual Design (Desktop & Mobile) + Voice Pipeline Multilingual → Verifikasi → Uji & Rekam.
 
+### 7.1 Aturan Wajib Jurnal Progres Tunggal (`artifacts/jurnal_progres_evaluasi.md`)
+
+Agar data laporan akhir dan ekspor PDF untuk Head of IT 100% akurat (bukan perkiraan memori di akhir proyek), AI Agent (Antigravity) **WAJIB** memelihara satu file jurnal lokal lintas branch di **`artifacts/jurnal_progres_evaluasi.md`** dengan aturan berikut:
+
+* **Tetap Lokal (Lintas Branch Tanpa Konflik):** File ini disimpan di folder lokal `artifacts/` dan **dilarang ikut di-stage atau di-commit ke Git** agar isinya tetap utuh terbawa dari Branch 1/4 hingga Branch 4/4 tanpa *merge conflict*.
+* **Wajib Diperbarui di Setiap Akhir Task / Prompt:** Setiap kali AI menyelesaikan implementasi, perbaikan bug, verifikasi build, atau menerima *feedback* hasil tes langsung dari user, AI **WAJIB** mencatat progresnya sebelum menutup jawaban.
+* **Struktur 2 Lapis Wajib di Dalam Jurnal:**
+  1. **Tabel Ringkasan Status 4 Kandidat (bagian atas — diperbarui *in-place*):** Status branch, status `READY`, hasil uji Desktop (`1440x900`) & Mobile (`390x844`), metrik utama (*load/join time*, audio/greeting, *lip-sync*, multibahasa, interupsi), serta path screenshot.
+  2. **Log Kronologis per Kandidat (4 Seksi: SpatialReal, Simli, MeshLite, bitHuman — bersifat *append-only*, dilarang menghapus catatan lama):** Setiap entri wajib mencatat `Tanggal & Branch`, `Pekerjaan / Perbaikan yang Dilakukan`, `Angka Teknis Terukur`, `Kendala Nyata & Solusinya`, `Hasil Uji Langsung User`, dan `Path Bukti Visual`.
+* **Sumber Wajib Fase 8 (Finishing):** Saat menyusun `LAPORAN_PERBANDINGAN_FINAL_LIVE_AVATAR.md` dan versi PDF untuk Head of IT, AI **WAJIB membaca `artifacts/jurnal_progres_evaluasi.md` secara utuh** sebagai dasar fakta seluruh skor, kelebihan/kekurangan, dan catatan stabilitas.
+
 ---
 
 ## 8. FASE TERAKHIR (FINISHING) — Penyusunan Executive Decision Report (Diisi Penuh oleh AI)

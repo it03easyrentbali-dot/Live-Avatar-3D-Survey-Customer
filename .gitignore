@@ -11,6 +11,7 @@ template_kredensial_lokal_jangan_di_commit.md
 local_secrets_livekit_avatar.md
 artifacts/recordings/*.mp4
 artifacts/recordings/*.webm
+artifacts/jurnal_progres_evaluasi.md
 recordings/
 public/_spatialreal/
 .next/

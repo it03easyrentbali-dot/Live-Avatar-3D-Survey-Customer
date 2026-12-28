@@ -13,14 +13,18 @@ so Head of IT only needs to switch branch and run `npm run dev`.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
+import pickle
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
+from livekit.agents import Agent, AgentSession, AutoSubscribe, JobContext, JobProcess, WorkerOptions, cli
+from livekit.plugins import cartesia, deepgram, elevenlabs, openai, silero, spatialreal_ai
 
 from knowledge import UNIFORM_GREETING, build_easyrent_instructions
 
@@ -84,7 +88,7 @@ def inspect_readiness() -> dict[str, Any]:
 
     has_openai = _is_configured("OPENAI_API_KEY")
     has_deepgram = _is_configured("DEEPGRAM_API_KEY")
-    has_elevenlabs = _is_configured("ELEVENLABS_API_KEY")
+    has_elevenlabs = _is_configured("ELEVENLABS_API_KEY") or _is_configured("ELEVEN_API_KEY")
     has_cartesia = _is_configured("CARTESIA_API_KEY")
     has_shared_llm = all(_is_configured(k) for k in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"))
     has_luna_llm = all(_is_configured(k) for k in ("LUNA_API_BASE_URL", "LUNA_API_KEY", "LUNA_MODEL"))
@@ -131,8 +135,6 @@ def inspect_readiness() -> dict[str, Any]:
 
 
 def _build_voice_components():
-    from livekit.plugins import cartesia, deepgram, elevenlabs, openai
-
     # 1. STT: Deepgram nova-3 multilingual (auto code-switching ID/EN/foreign languages)
     if _is_configured("DEEPGRAM_API_KEY"):
         stt = deepgram.STT(
@@ -209,14 +211,57 @@ def _build_voice_components():
     return stt, llm, tts, turn_detection
 
 
+# NOTE: EasyRentAssistant, prewarm, and entrypoint MUST stay at module top-level
+# so Python multiprocessing (`forkserver`) can pickle them when LiveKit spawns job workers.
+class EasyRentAssistant(Agent):
+    def __init__(self) -> None:
+        super().__init__(instructions=build_easyrent_instructions())
+
+
+def prewarm(proc: JobProcess) -> None:
+    proc.userdata["vad"] = silero.VAD.load()
+
+
+async def entrypoint(ctx: JobContext) -> None:
+    provider = resolve_active_provider()
+    if provider != "spatialreal":
+        raise RuntimeError(
+            f"Branch feat/livekit-1-spatialreal only runs SpatialReal (active={provider}). "
+            "Switch to the target candidate branch."
+        )
+
+    await ctx.connect(auto_subscribe=AutoSubscribe.AUDIO_ONLY)
+    stt, llm, tts, turn_detection = _build_voice_components()
+    vad = ctx.proc.userdata.get("vad") or silero.VAD.load()
+
+    session_kwargs: dict[str, Any] = {
+        "vad": vad,
+        "stt": stt,
+        "llm": llm,
+        "tts": tts,
+        "allow_interruptions": True,
+    }
+    if turn_detection is not None:
+        session_kwargs["turn_detection"] = turn_detection
+
+    session = AgentSession(**session_kwargs)
+
+    # Official SpatialReal order: start avatar BEFORE session.start()
+    avatar = spatialreal_ai.AvatarSession()
+    await avatar.start(session, room=ctx.room)
+
+    await session.start(agent=EasyRentAssistant(), room=ctx.room)
+    # Uniform apple-to-apple opening greeting across all 4 candidates
+    await session.say(UNIFORM_GREETING, allow_interruptions=True, add_to_chat_ctx=True)
+
+
 def main() -> None:
     if "--check" in sys.argv:
-        import json
-
-        from livekit.agents import Agent, AgentSession  # noqa: F401
-        from livekit.plugins import deepgram, elevenlabs, openai, silero, spatialreal_ai  # noqa: F401
-
+        # Verify multiprocessing forkserver picklability of worker callbacks
+        pickle.dumps(prewarm)
+        pickle.dumps(entrypoint)
         info = inspect_readiness()
+        info["picklable"] = True
         print(json.dumps(info, indent=2))
         return
 
@@ -228,47 +273,6 @@ def main() -> None:
             file=sys.stderr,
         )
         sys.exit(2)
-
-    from livekit.agents import Agent, AgentSession, JobContext, JobProcess, WorkerOptions, cli
-    from livekit.plugins import silero, spatialreal_ai
-
-    class EasyRentAssistant(Agent):
-        def __init__(self) -> None:
-            super().__init__(instructions=build_easyrent_instructions())
-
-    def prewarm(proc: JobProcess) -> None:
-        proc.userdata["vad"] = silero.VAD.load()
-
-    async def entrypoint(ctx: JobContext) -> None:
-        provider = resolve_active_provider()
-        if provider != "spatialreal":
-            raise RuntimeError(
-                f"Branch feat/livekit-1-spatialreal only runs SpatialReal (active={provider}). "
-                "Switch to the target candidate branch."
-            )
-
-        await ctx.connect()
-        stt, llm, tts, turn_detection = _build_voice_components()
-
-        session_kwargs: dict[str, Any] = {
-            "vad": ctx.proc.userdata["vad"],
-            "stt": stt,
-            "llm": llm,
-            "tts": tts,
-            "allow_interruptions": True,
-        }
-        if turn_detection is not None:
-            session_kwargs["turn_detection"] = turn_detection
-
-        session = AgentSession(**session_kwargs)
-
-        # Official SpatialReal order: start avatar BEFORE session.start()
-        avatar = spatialreal_ai.AvatarSession()
-        await avatar.start(session, room=ctx.room)
-
-        await session.start(agent=EasyRentAssistant(), room=ctx.room)
-        # Uniform apple-to-apple opening greeting across all 4 candidates
-        await session.say(UNIFORM_GREETING, allow_interruptions=True, add_to_chat_ctx=True)
 
     logger.info(
         "Starting Easy Rent LiveKit worker provider=%s stt=%s llm=%s tts=%s",

@@ -516,6 +516,10 @@ export function EasyRentSpatialRealWidget({
     const connectStartedAt = performance.now();
     try {
       await active.start();
+      active.volume = 1;
+      if (ctx && ctx.state === "suspended") {
+        await ctx.resume().catch(() => undefined);
+      }
       setLiveMs(Math.round(performance.now() - connectStartedAt));
       setMuted(active.mic.muted);
       attachRoomObservers(active);
@@ -539,11 +543,11 @@ export function EasyRentSpatialRealWidget({
     setActivity("idle");
     try {
       await active.end();
-      setPhase("ready");
-      setSdkState("idle");
     } catch {
-      closeWidget();
+      // Ignore disconnect errors when ending session
     }
+    // Prepare a fresh LiveKit room token for the next Mulai click so the agent always rejoins cleanly
+    void initializeAvatar();
   };
 
   const toggleMute = () => {

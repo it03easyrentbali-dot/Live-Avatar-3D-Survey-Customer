@@ -21,22 +21,8 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
-import { EasyRentAvatarWidget } from "@/components/avatar/EasyRentAvatarWidget";
-import { EasyRentBitHumanWidget } from "@/components/avatar/EasyRentBitHumanWidget";
-import { EasyRentBeyondPresenceWidget } from "@/components/avatar/EasyRentBeyondPresenceWidget";
-import { EasyRentSimliWidget } from "@/components/avatar/EasyRentSimliWidget";
-import { EasyRentProtofaceWidget } from "@/components/avatar/EasyRentProtofaceWidget";
-import { EasyRentSimliLiveKitWidget } from "@/components/avatar/EasyRentSimliLiveKitWidget";
+import { EasyRentMeshLiteLiveKitWidget } from "@/components/avatar/EasyRentMeshLiteLiveKitWidget";
 import type { LiveKitStatusResponse } from "@/lib/livekit/types";
-import type { AvatarProviderId } from "@/lib/providers/types";
-
-const providerNames: Record<AvatarProviderId, string> = {
-  anam: "Anam AI",
-  bithuman: "bitHuman · Kadek",
-  simli: "Simli · Realistic Male",
-  protoface: "Protoface · Cartoon Female",
-  beyondpresence: "Beyond Presence",
-};
 
 const fleet = [
   { category: "Kota & pantai", name: "Brio / Agya", detail: "City car · 4 penumpang", price: "Mulai Rp 250.000", image: "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=1000&q=85", alt: "Mobil city car melaju di jalan pesisir" },
@@ -46,12 +32,8 @@ const fleet = [
 ];
 
 export default function Home() {
-  const [avatarOpen, setAvatarOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [micRequest, setMicRequest] = useState<Promise<MediaStream> | null>(null);
-  const [avatarProvider, setAvatarProvider] = useState<AvatarProviderId | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
-  const [activeProvider, setActiveProvider] = useState<AvatarProviderId | null>(null);
   const [livekitStatus, setLivekitStatus] = useState<LiveKitStatusResponse | null>(null);
   const [livekitOpen, setLivekitOpen] = useState(false);
   const [gestureAudioCtx, setGestureAudioCtx] = useState<AudioContext | null>(null);
@@ -72,25 +54,12 @@ export default function Home() {
           );
         }
       });
-    void fetch("/api/avatar/providers", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) return;
-        const status = (await response.json()) as {
-          activeProvider: AvatarProviderId | null;
-        };
-        if (!cancelled) {
-          setActiveProvider(status.activeProvider);
-        }
-      })
-      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, []);
   const openAssistant = () => {
     setLaunchError(null);
-    setAvatarOpen(false);
-    setAvatarProvider(null);
     // Unlock AudioContext inside the first click/tap gesture for Safari iOS & Chrome Android autoplay
     try {
       const AudioCtx =
@@ -109,21 +78,12 @@ export default function Home() {
     setLivekitOpen(true);
   };
   const closeAssistant = useCallback(() => {
-    if (micRequest) {
-      void micRequest.then(
-        (stream) => stream.getTracks().forEach((track) => track.stop()),
-        () => undefined,
-      );
-    }
     if (gestureAudioCtx && gestureAudioCtx.state !== "closed") {
       void gestureAudioCtx.close().catch(() => undefined);
     }
     setGestureAudioCtx(null);
     setLivekitOpen(false);
-    setAvatarOpen(false);
-    setMicRequest(null);
-    setAvatarProvider(null);
-  }, [gestureAudioCtx, micRequest]);
+  }, [gestureAudioCtx]);
 
   const activeLiveKitCandidate =
     livekitStatus?.providers.find((item) => item.id === livekitStatus.activeProvider) ?? null;
@@ -176,30 +136,28 @@ export default function Home() {
           </div>
         </div>
         <div className="benchmark-status-bar" aria-label="Status evaluasi final LiveKit">
-          <span className="benchmark-count">{activeLiveKitCandidate?.order ?? "2/4"}</span>
+          <span className="benchmark-count">{activeLiveKitCandidate?.order ?? "3/4"}</span>
           <span>
             <strong>Evaluasi Final LiveKit</strong>
-            <small>Branch feat/livekit-2-simli</small>
+            <small>Branch feat/livekit-3-meshlite</small>
           </span>
           <span className="benchmark-divider" />
           <span>
-            <strong>{activeLiveKitCandidate?.name ?? "Simli (LiveKit)"}</strong>
+            <strong>{activeLiveKitCandidate?.name ?? "MeshLite (LiveKit)"}</strong>
             <small>
               {livekitStatus
                 ? livekitStatus.activeStatus === "READY"
                   ? "READY · LiveKit + Real-Time Video"
                   : "PROVIDER_UNCONFIGURED · cek kredensial"
-                : activeProvider
-                  ? `Memuat status (${providerNames[activeProvider]})`
-                  : "Memuat status LiveKit…"}
+                : "Memuat status LiveKit…"}
             </small>
           </span>
           <span className="benchmark-divider" />
           <span>
             <strong>Sandbox Lokal</strong>
-            <small>Simli · uji suara &amp; rekam video</small>
+            <small>MeshLite · uji suara &amp; rekam video</small>
             <button className="benchmark-action-button" type="button" onClick={openAssistant}>
-              Buka Simli 2/4
+              Buka MeshLite 3/4
             </button>
           </span>
         </div>
@@ -257,16 +215,11 @@ export default function Home() {
       </button>
       {launchError ? <div className="launch-error" role="alert">{launchError}</div> : null}
       {livekitOpen ? (
-        <EasyRentSimliLiveKitWidget
+        <EasyRentMeshLiteLiveKitWidget
           initialAudioContext={gestureAudioCtx}
           onClose={closeAssistant}
         />
       ) : null}
-      {avatarOpen && avatarProvider === "anam" && micRequest ? <EasyRentAvatarWidget initialMicRequest={micRequest} onClose={closeAssistant} /> : null}
-      {avatarOpen && avatarProvider === "bithuman" ? <EasyRentBitHumanWidget onClose={closeAssistant} /> : null}
-      {avatarOpen && avatarProvider === "simli" ? <EasyRentSimliWidget onClose={closeAssistant} /> : null}
-      {avatarOpen && avatarProvider === "beyondpresence" && micRequest ? <EasyRentBeyondPresenceWidget initialMicRequest={micRequest} onClose={closeAssistant} /> : null}
-      {avatarOpen && avatarProvider === "protoface" ? <EasyRentProtofaceWidget onClose={closeAssistant} /> : null}
     </main>
   );
 }

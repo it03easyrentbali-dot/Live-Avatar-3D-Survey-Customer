@@ -1,9 +1,11 @@
 # Easy Rent Bali AI Avatar Benchmark
 
+> **Current branch: feat/livekit-3-meshlite (research sandbox).** Start with `npm run agent:setup` then `npm run dev`, open <http://localhost:3000>. This branch runs only MeshLite in the final LiveKit UI. Shared TTS is Edge Ardi Indonesia, with unchanged Deepgram/Luna. **Live QA BLOCKED:** vendor session HTTP401 KEY_INVALID and embed HTTP403 with current local keys. Configuration READY/LiveKit token200 does not mean avatar/voice acceptance. See [current MeshLite QA](docs/qa/meshlite-livekit.md). Prior provider sections below are historical.
+
 > Update riset 2026-12-28: kelancaran Simli dengan Eric sudah **ACC user**. TTS sekarang memakai shared `edge-tts` / `id-ID-ArdiNeural`, PCM mono16k; STT nova-3 multi dan LLM gpt-6-luna tetap. Catatan lama ElevenLabs di bawah adalah historis. Edge memerlukan jaringan ke layanan Microsoft, tidak memakai API key, dan tidak menjanjikan unlimited/SLA. Go-Live: evaluasi Azure AI Speech resmi Ardi atau ElevenLabs Starter dengan voice native ID.
 
 
-> **Current branch: `feat/livekit-2-simli` (2026-12-28).** The final LiveKit evaluation uses the shared Deepgram → Luna → ElevenLabs → Simli pipeline. The earlier provider/Studio sections below are historical. Start with `npm run dev` and open <http://localhost:3000>. Audio-continuity hardening is ready for listening acceptance; the physical-device stutter is **not yet confirmed resolved**. See [Simli audio QA](docs/qa/simli-audio-continuity.md). No production deployment.
+> **Historical Simli checkpoint (2026-12-28).** The final LiveKit evaluation uses the shared Deepgram → Luna → ElevenLabs → Simli pipeline. The earlier provider/Studio sections below are historical. Start with `npm run dev` and open <http://localhost:3000>. Audio-continuity hardening is ready for listening acceptance; the physical-device stutter is **not yet confirmed resolved**. See [Simli audio QA (archived source)](https://github.com/it03easyrentbali-dot/Live-Avatar-3D-Survey-Customer/blob/4594315/docs/qa/simli-audio-continuity.md). No production deployment.
 
 Standalone local benchmark for Easy Rent Bali live avatar candidates. Evaluation coverage is 4/4: Anam, bitHuman and Simli are retained; Protoface is the fourth candidate for the cartoon slot. Beyond Presence remains available as a historical alternative but is not in the active matrix. This does not mean all four passed live acceptance.
 

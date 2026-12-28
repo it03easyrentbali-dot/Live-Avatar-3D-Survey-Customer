@@ -490,7 +490,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "edge-tts" },
     { name = "livekit-agents", extra = ["cartesia", "deepgram", "elevenlabs", "openai", "silero"] },
-    { name = "livekit-plugins-simli" },
+    { name = "livekit-plugins-meshlite" },
     { name = "python-dotenv" },
 ]
 
@@ -498,7 +498,7 @@ dependencies = [
 requires-dist = [
     { name = "edge-tts", specifier = ">=7.4.3" },
     { name = "livekit-agents", extras = ["cartesia", "deepgram", "elevenlabs", "openai", "silero"], specifier = "~=1.9" },
-    { name = "livekit-plugins-simli", specifier = "~=1.9" },
+    { name = "livekit-plugins-meshlite", specifier = ">=0.3.0" },
     { name = "python-dotenv", specifier = ">=1.2.3" },
 ]
 
@@ -1055,6 +1055,19 @@ wheels = [
 ]
 
 [[package]]
+name = "livekit-plugins-meshlite"
+version = "0.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "aiohttp" },
+    { name = "livekit-agents" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/03/a8/6c9d61178ce7f9fd2d4ab8f1468d6b4449b6976f9c6a3936a148ce04cd94/livekit_plugins_meshlite-0.4.0.tar.gz", hash = "sha256:fb452e4e77f596a420d13b9b82a3755063d468267e3de68516e2293ea9ea1ad3", size = 20445, upload-time = "2026-12-25T09:56:48.567Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/26/95/d6496e243a8a8bbec9ead2953e068f8924f2315cb39ba272520a6613d595/livekit_plugins_meshlite-0.4.0-py3-none-any.whl", hash = "sha256:3deb0bdf1ee05a720241d0704ef1ebe555fb2f4b1bb6f14b60d62826065f5c18", size = 22932, upload-time = "2026-12-25T09:56:47.535Z" },
+]
+
+[[package]]
 name = "livekit-plugins-openai"
 version = "1.9.7"
 source = { registry = "https://pypi.org/simple" }
@@ -1081,18 +1094,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/bd/30/814b7eae815ddb3c75fc83510272d702ffe8e5198f005d61d33cd9e8692b/livekit_plugins_silero-1.9.7.tar.gz", hash = "sha256:fabb3d90af1c24a7cb15c9d148e2253f8909be53b5faed36a333e70456775881", size = 1955785, upload-time = "2026-12-22T21:04:44.903Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/8f/4a/1b3292a145734ab3b747ad7d418c35ad3980fad6c4fcf220f844481f5e13/livekit_plugins_silero-1.9.7-py3-none-any.whl", hash = "sha256:6731d5fe2662c57a8bb788253dfc505702fca89b8fd0811ed76949ff02a8b6a3", size = 3903421, upload-time = "2026-12-22T21:04:43.4Z" },
-]
-
-[[package]]
-name = "livekit-plugins-simli"
-version = "1.9.7"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "livekit-agents" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/b8/b3/febff7f143822e2842c21d2fe176f8d52a4db8c68dd27f6a84afcc782414/livekit_plugins_simli-1.9.7.tar.gz", hash = "sha256:ddf5b87b565abb5177c7df73f0f538ef324c50aa4a5b15c9102593cbe538432d", size = 6986, upload-time = "2026-12-22T21:04:49.512Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/47/a5/653e56213a016a4aeb4134d975f5e66630953a5c8672bb991e40114c886c/livekit_plugins_simli-1.9.7-py3-none-any.whl", hash = "sha256:a83006acd091d350260944f62370220036b0f4d73dc4770207fc89739f3f1f78", size = 7130, upload-time = "2026-12-22T21:04:48.538Z" },
 ]
 
 [[package]]

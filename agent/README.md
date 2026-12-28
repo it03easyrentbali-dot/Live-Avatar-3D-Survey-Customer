@@ -1,38 +1,19 @@
-# Easy Rent Bali — LiveKit Agent Worker (Branch 2/4: Simli)
+# MeshLite LiveKit worker — kandidat3/4
 
-> Update riset 2026-12-28: kelancaran Simli dengan Eric sudah **ACC user**. TTS sekarang memakai shared `edge-tts` / `id-ID-ArdiNeural`, PCM mono16k; STT nova-3 multi dan LLM gpt-6-luna tetap. Catatan lama ElevenLabs di bawah adalah historis. Edge memerlukan jaringan ke layanan Microsoft, tidak memakai API key, dan tidak menjanjikan unlimited/SLA. Go-Live: evaluasi Azure AI Speech resmi Ardi atau ElevenLabs Starter dengan voice native ID.
+Branch `feat/livekit-3-meshlite`, based on final Simli `4594315`.
 
+Pipeline: Silero VAD → Deepgram nova-3 multi → shared sub2api gpt-6-luna → shared Edge Ardi (PCM16k) → official MeshLite plugin0.4.0. Browser SDK1.11.85 uses LiveKit data-stream audio, not a remote audio/video participant. Secret key stays in this Python worker; visitor receives a single-use session token over point-to-point RPC. Public origin is configured server-side.
 
-Worker Python ini menghubungkan pipeline suara LiveKit Agents seragam (Silero VAD + Deepgram `nova-3` multi + Shared LLM `gpt-6-luna` + ElevenLabs `eleven_flash_v2_5` male `Eric`) dengan plugin resmi **`livekit-plugins-simli`**.
-
-## Setup Cepat (Satu Kali)
-
-```bash
+```sh
 npm run agent:setup
-```
-
-Atau manual dengan `uv`:
-
-```bash
-cd agent
-uv sync --locked --python 3.12
-```
-
-## Menjalankan Bersama Frontend (1 Perintah)
-
-Dari root repo:
-
-```bash
+agent/.venv/bin/python agent/agent.py --check
 npm run dev
 ```
 
-Perintah `npm run dev` (dan `bun run dev`) otomatis:
-1. Menyinkronkan kredensial terisi dari `template_kredensial_lokal_jangan_di_commit.md` ke `.env.local` (in-place, 0 duplikat) dan `agent/.env` tanpa mencetak secret.
-2. Mengunci fallback default provider branch ini ke `simli` (`agent_name="easyrent-simli"`).
-3. Menyalakan frontend Next.js + worker LiveKit Agent secara bersamaan.
+Setup uses `uv sync --locked --python 3.12`; it reuses agent/.venv. `--check` only checks configuration/pickling, not vendor authentication. Use the exact configured origin <http://localhost:3000>.
 
-## Verifikasi Environment (Tanpa Koneksi LiveKit)
+Credentials: `MESHLITE_API_KEY` (alias `MESHLITE_SECRET_KEY`), `MESHLITE_PUBLISHABLE_KEY`, `MESHLITE_PUBLIC_ORIGIN`, `MESHLITE_AVATAR_ID` (alias `MESHLITE_AVATAR`). Fill the ignored local template and run `node scripts/sync-local-env.mjs`. Never paste keys into chat or commit them. Legacy benchmark keys/comments remain untouched.
 
-```bash
-agent/.venv/bin/python agent/agent.py --check
-```
+Current external blocker: the real provider session call returned HTTP401 KEY_INVALID; iframe embed HTTP403. Config readiness and a LiveKit token HTTP200 are not live-avatar acceptance. Replace the secret/public keypair from the same workspace/environment; verify allowed localhost origin and avatar ownership. No successful MeshLite face/audio/duplex claim yet.
+
+Shared TTS limitations: research endpoint without API key/SLA; cold/long synthesis may be slow. Native-ID speech/English pronunciation needs user listening. See `docs/qa/edge-tts-research.md` and `docs/qa/meshlite-livekit.md`.

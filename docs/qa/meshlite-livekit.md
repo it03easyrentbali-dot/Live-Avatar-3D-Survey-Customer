@@ -1,0 +1,50 @@
+# MeshLite3/4 — integration and acceptance
+
+Base: Simli Ardi final4594315. Scope: localhost only, no production/database. User ACCs earlier Eric continuity; new Ardi voice acceptance is separate.
+
+## Architecture and verified contracts
+
+Python official `livekit-plugins-meshlite==0.4.0` creates sessions at the vendor with the secret key, server-configured publishable key/origin/avatar. It hands a short token only to the visitor through `meshlite.session_token` RPC. `/api/livekit/token` only signs the LiveKit room authorization and returns public avatar metadata/publishable key. No provider secret goes to the browser.
+
+There is no npm MeshLite SDK. The page loads the official pinned CDN1.11.85; mount/attachLiveKit/unmount/events were inspected against its actual source. Older1.11.74 embed HTML currently loads1.11.85 dependencies, so the current client pins1.11.85. The SDK attaches before room.connect, owns avatar audio, and handles clear-buffer/playback acknowledgements. No additional remote audio track is attached (avoids duplicate playback). No speech-only fallback is counted as avatar success.
+
+Shared source `agent/edge_tts_adapter.py` is byte-identical to final Simli: Ardi, rate0, pitch0, mono16k, bounded ordered prefetch. MeshLite accepts sample_rate16000; its web SDK handles native playback conversion. Shared VAD policy is inherited; auto-resume disabled because data-stream output cannot pause. See Edge research notes for latency and early-close failures.
+
+## Isolation and locked UI
+
+Simli Python plugin, npm simli-client, active/legacy Simli renderer/routes/helpers and Simli-specific QA files are removed on this branch. Historical catalog/environment names remain for benchmark evidence. The home page imports/renders only the MeshLite LiveKit widget; unused legacy launch paths are removed without deleting other historical provider source/config. Other candidates receive branch-mismatch409 at unified token route. Legacy Simli session route returns403 without a vendor call. Preserved local backup folder Live_3D_Survey_Customer is excluded from this root application's typecheck, already excluded by ESLint; no contents were altered.
+
+Desktop1440×900/mobile390×844 share the accepted layout, color, typography, stage/control proportions and lk.chat templates. Only avatar media host/transport and provider/pipeline labels change. Room connectivity alone no longer sets LIVE: SDK readiness is required. Playback events keep Speaking active even when transcript text finishes early. Close, pagehide and unmount abort pending token work, detach SDK playback, unmount the iframe and disconnect room/microphone.
+
+## Actual result: BLOCKED
+
+- PASS: local homepage/status/token HTTP200; provider configured; official worker joined. Public token response contains no provider secret.
+- FAIL/BLOCKED: iframe embed1.11.85 returned HTTP403/ERR_BLOCKED_BY_RESPONSE; no bridge/token-request was observed from the frame. A direct official token RPC diagnostic reached the agent: provider response HTTP401 KEY_INVALID. Browser RPC timed out1502; safe server error code establishes the authentication rejection. Key format/aliases were checked without printing values; a valid prefix does not prove a valid key. Do not infer billing/origin/WAF causes beyond the observed statuses.
+- NOT TESTED: actual face rendering, greeting playback, long answer, lip-sync, English/ID voice quality, natural microphone/barge-in, FPS/latency, successful-session billing cleanup. No fake avatar or stock image is used.
+- Screenshots are actual READY/setup views at the requested desktop/mobile viewport, not LIVE-face evidence; do not use them as a successful avatar demo in the final PDF.
+
+## Clear the external gate
+
+In the ignored credential template, replace MESHLITE_API_KEY/MESHLITE_SECRET_KEY and MESHLITE_PUBLISHABLE_KEY with a matching active keypair from the same workspace/environment. Ensure the avatar belongs there and http://localhost:3000 is allowed for embed. Do not send keys in chat. Run `node scripts/sync-local-env.mjs` (in-place, comments/old keys preserved, zero duplicates), restart `npm run dev`, then open the exact origin. No new sessions should be retried until credentials change.
+
+After that: desktop1440×900 then true mobile390×844, start greeting, mute and click all3 templates, listen to a long reply, unmute and intentionally interrupt, inspect transcript and drawer, end and verify iframe/room/mic cleanup. Capture LIVE screenshots to replace setup evidence only after genuine success; record metrics/source in the ignored single journal.
+
+## Verification commands
+
+```sh
+uv sync --project agent --locked
+agent/.venv/bin/python agent/agent.py --check
+agent/.venv/bin/python agent/test_edge_tts_adapter.py
+bun test scripts/qa/meshlite-session.test.ts
+npm run lint
+npm run typecheck
+npm run build
+```
+
+Official sources: https://github.com/meshlite-avatar/livekit-plugins-meshlite ; https://meshlite.io/docs#livekit ; https://console.meshlite.io/sdk/1.11.85/meshlite.js . Installed Python source and fetched SDK source were checked directly, not inferred from older docs.
+
+Local UI measurements: desktop1440×900, panel1180×840, stage674.17×623; mobile390×844, panel844px tall, stage63%, four controls85.5×56px, no horizontal overflow. Captured setup screenshots were visually inspected. Six offline Edge lifecycle tests and five Bun session/guard/RPC tests pass; lint/typecheck pass. Live rendering remains blocked regardless of these local checks.
+
+Mobile drawer opened at557.39px tall without horizontal overflow, closed via its own control, then the panel close removed the panel and left0 iframe. These are setup/error-path cleanup checks; they do not certify vendor billing termination after a successful avatar session.
+
+Final local checks: lint, typecheck, production build, agent readiness/pickling, six Python Edge tests and five Bun API/RPC tests PASS. Temporary QA browser/processes were closed before build. Credential template comparison showed no updated MeshLite keypair yet; no further vendor retries were made. The remaining gate is external authentication/rendering, not a build failure.

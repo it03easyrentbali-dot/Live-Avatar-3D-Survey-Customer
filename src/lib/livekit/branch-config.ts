@@ -1,17 +1,17 @@
 import type { LiveKitProviderId } from "@/lib/livekit/types";
 
 /**
- * Locked branch fallback provider for `feat/livekit-2-simli`.
- * Head of IT only needs to `git checkout feat/livekit-2-simli` and run `npm run dev`
+ * Locked branch fallback provider for `feat/livekit-3-meshlite`.
+ * Head of IT only needs to `git checkout feat/livekit-3-meshlite` and run `npm run dev`
  * without manually changing `ACTIVE_LIVEKIT_PROVIDER` in `.env.local`.
  */
-export const BRANCH_DEFAULT_LIVEKIT_PROVIDER: LiveKitProviderId = "simli";
+export const BRANCH_DEFAULT_LIVEKIT_PROVIDER: LiveKitProviderId = "meshlite";
 
 export const BRANCH_IMPLEMENTED_PROVIDERS: ReadonlySet<LiveKitProviderId> = new Set([
-  "simli",
+  "meshlite",
 ]);
 
-export const SIMLI_AGENT_NAME = "easyrent-simli";
+export const MESHLITE_AGENT_NAME = "easyrent-meshlite";
 
 export const UNIFORM_GREETING = "Hey selamat datang, apakah ada yang bisa dibantu?";
 

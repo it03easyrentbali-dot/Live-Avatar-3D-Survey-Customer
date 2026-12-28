@@ -49,7 +49,7 @@ export const LIVEKIT_PROVIDER_CATALOG: readonly LiveKitProviderMeta[] = [
     subtitle: "Lightweight real-time avatar · LiveKit plugin",
     branchName: "feat/livekit-3-meshlite",
     docsUrl: "https://github.com/meshlite-avatar",
-    providerEnvVars: ["MESHLITE_API_KEY", "MESHLITE_AVATAR_ID"],
+    providerEnvVars: ["MESHLITE_API_KEY", "MESHLITE_AVATAR_ID", "MESHLITE_PUBLISHABLE_KEY", "MESHLITE_PUBLIC_ORIGIN"],
     aliases: {
       MESHLITE_API_KEY: ["MESHLITE_SECRET_KEY"],
       MESHLITE_AVATAR_ID: ["MESHLITE_AVATAR"],

@@ -13,6 +13,12 @@ Dokumen ini menjadi panduan utama (Single Source of Truth) untuk implementasi, p
 
 ---
 
+## Pembaruan Keputusan Riset — 28 Desember 2026
+
+User telah ACC kelancaran Simli dengan Eric, tetapi meminta suara Indonesia native. Standar terbaru untuk Simli final, MeshLite dan bitHuman adalah shared `edge-tts` / `id-ID-ArdiNeural`, mono PCM16k. Deepgram nova-3 multi dan sub2api gpt-6-luna tetap. Edge tidak memerlukan API key, namun tidak ada jaminan unlimited/SLA dan latensi tinggi telah terukur. Azure AI Speech resmi Ardi atau ElevenLabs Starter dengan voice ID native perlu dievaluasi untuk produksi. Evidence SpatialReal/Eric tetap historis; jangan menganggap TTS empat kandidat identik sampai perbedaan ini diselesaikan sebelum Fase8.
+
+Fondasi terbaru MeshLite dibuat dari `4594315` (Simli final), bukan main lama; hanya adapter/dependensi provider yang diganti. Tidak checkout main pada worktree ini. Aturan UI, env, jurnal dan verifikasi di bawah tetap berlaku. Tabel ElevenLabs di bawah adalah baseline awal; biaya produksi TTS harus mengikuti keputusan produksi yang diverifikasi di Fase8.
+
 ## 2. Arsitektur Core Pipeline (Seragam untuk 4 Kandidat)
 
 Seluruh kandidat menggunakan arsitektur **LiveKit Agents** agar pengujian fokus menilai kualitas render wajah, sinkronisasi bibir (*lip-sync*), latensi video, dan stabilitas tiap penyedia avatar:
@@ -49,7 +55,7 @@ Setiap branch dibuat bersih dari `origin/main` (non-destruktif terhadap kode ben
 | :--- | :--- | :--- | :--- | :--- |
 | **1/4** | `feat/livekit-1-spatialreal` | **SpatialReal** | Cek `SPATIALREAL_*` | `https://spatialreal.ai` |
 | **2/4** | `feat/livekit-2-simli` | **Simli** | Siap (`SIMLI_*`) | `https://simli.com` |
-| **3/4** | `feat/livekit-3-meshlite` | **MeshLite** | Siap (`MESHLITE_*`) | `https://meshlite.io` |
+| **3/4** | `feat/livekit-3-meshlite` | **MeshLite** | Konfigurasi terisi; live BLOCKED HTTP401 `KEY_INVALID` | `https://meshlite.io` |
 | **4/4** | `feat/livekit-4-bithuman` | **bitHuman** | Siap (`BITHUMAN_*`) | `https://bithuman.ai` |
 
 ---

@@ -3,13 +3,7 @@
 import {
   Room,
   RoomEvent,
-  Track,
-  VideoQuality,
   type Participant,
-  type RemoteAudioTrack,
-  type RemoteTrack,
-  type RemoteTrackPublication,
-  type RemoteVideoTrack,
   type TranscriptionSegment,
 } from "livekit-client";
 import {
@@ -36,8 +30,8 @@ import {
   MANDATORY_TEST_QUESTIONS,
   UNIFORM_GREETING,
 } from "@/lib/livekit/branch-config";
-import type { SimliLiveKitSessionPayload } from "@/lib/livekit/types";
-import { isSimliAvatarPublisher } from "@/lib/livekit/simli-media";
+import type { MeshLiteLiveKitSessionPayload } from "@/lib/livekit/types";
+import { loadMeshLite, sessionTokenFromAgent, type MeshLiteAvatar, type MeshLiteLink } from "@/lib/livekit/meshlite-client";
 
 type ConnectionPhase =
   | "loading"
@@ -86,7 +80,7 @@ function describeError(reason: unknown): string {
   if (reason instanceof DOMException && reason.name === "NotFoundError") {
     return "Mikrofon tidak ditemukan. Sambungkan atau aktifkan mikrofon lalu coba lagi.";
   }
-  return reason instanceof Error ? reason.message : "Sesi Simli LiveKit belum dapat dimulai.";
+  return reason instanceof Error ? reason.message : "Sesi MeshLite LiveKit belum dapat dimulai.";
 }
 
 function createUnlockedAudioContext(existing?: AudioContext | null): AudioContext | undefined {
@@ -112,23 +106,24 @@ function createUnlockedAudioContext(existing?: AudioContext | null): AudioContex
   }
 }
 
-export function EasyRentSimliLiveKitWidget({
+export function EasyRentMeshLiteLiveKitWidget({
   onClose,
   initialAudioContext,
 }: {
   onClose: () => void;
   initialAudioContext?: AudioContext | null;
 }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const audioRef = useRef<HTMLAudioElement>(null);
+  const mediaHostRef = useRef<HTMLDivElement>(null);
+  const avatarRef = useRef<MeshLiteAvatar | null>(null);
+  const linkRef = useRef<MeshLiteLink | null>(null);
+  const mediaAbortRef = useRef<AbortController | null>(null);
   const roomRef = useRef<Room | null>(null);
-  const attachedVideoRef = useRef<RemoteVideoTrack | null>(null);
-  const attachedAudioRef = useRef<RemoteAudioTrack | null>(null);
+  const playbackActiveRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(initialAudioContext ?? null);
   const ownsAudioCtxRef = useRef<boolean>(!initialAudioContext);
   const meterCleanupRef = useRef<(() => void) | null>(null);
-  const sessionInfoRef = useRef<SimliLiveKitSessionPayload["session"] | null>(null);
+  const sessionInfoRef = useRef<MeshLiteLiveKitSessionPayload["session"] | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const mobileTranscriptEndRef = useRef<HTMLDivElement>(null);
   const generationRef = useRef(0);
@@ -158,20 +153,13 @@ export function EasyRentSimliLiveKitWidget({
   }, []);
 
   const detachRemoteTracks = useCallback(() => {
-    if (attachedVideoRef.current && videoRef.current) {
-      attachedVideoRef.current.detach(videoRef.current);
-    }
-    attachedVideoRef.current = null;
-    if (attachedAudioRef.current && audioRef.current) {
-      attachedAudioRef.current.detach(audioRef.current);
-    }
-    attachedAudioRef.current = null;
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-    if (audioRef.current) {
-      audioRef.current.srcObject = null;
-    }
+    mediaAbortRef.current?.abort();
+    mediaAbortRef.current = null;
+    linkRef.current?.detach("user_end");
+    linkRef.current = null;
+    avatarRef.current?.unmount();
+    avatarRef.current = null;
+    playbackActiveRef.current = false;
     setHasRemoteVideo(false);
   }, []);
 
@@ -320,7 +308,7 @@ export function EasyRentSimliLiveKitWidget({
             message:
               typeof obj.error === "string"
                 ? obj.error
-                : "Kredensial Simli / LiveKit belum lengkap.",
+                : "Kredensial MeshLite / LiveKit belum lengkap.",
             missingCoreEnvVars: Array.isArray(obj.missingCoreEnvVars)
               ? obj.missingCoreEnvVars.map(String)
               : [],
@@ -344,9 +332,9 @@ export function EasyRentSimliLiveKitWidget({
         throw new Error(message);
       }
 
-      const data = payload as SimliLiveKitSessionPayload;
-      if (data?.provider !== "simli" || !data.session?.roomToken || !data.session?.url) {
-        throw new Error("Payload sesi Simli LiveKit tidak lengkap.");
+      const data = payload as MeshLiteLiveKitSessionPayload;
+      if (data?.provider !== "meshlite" || !data.session?.roomToken || !data.session?.url) {
+        throw new Error("Payload sesi MeshLite LiveKit tidak lengkap.");
       }
 
       sessionInfoRef.current = data.session;
@@ -398,11 +386,7 @@ export function EasyRentSimliLiveKitWidget({
     if (roomRef.current) {
       await roomRef.current.startAudio().catch(() => undefined);
     }
-    if (audioRef.current) {
-      audioRef.current.muted = false;
-      audioRef.current.volume = 1;
-      await audioRef.current.play().catch(() => undefined);
-    }
+    await linkRef.current?.resumeAudio().catch(() => undefined);
     setAudioBlocked(false);
   };
 
@@ -435,72 +419,14 @@ export function EasyRentSimliLiveKitWidget({
     const syncAgentState = (participant: Participant) => {
       if (participant.identity === room.localParticipant.identity) return;
       const agentState = participant.attributes?.["lk.agent.state"];
-      if (agentState === "listening") setActivity("listening");
+      if (agentState === "listening" && !playbackActiveRef.current) setActivity("listening");
       else if (agentState === "thinking") setActivity("thinking");
       else if (agentState === "speaking") setActivity("speaking");
     };
 
-    room.on(
-      RoomEvent.TrackSubscribed,
-      (track: RemoteTrack, publication: RemoteTrackPublication, participant: Participant) => {
-        if (generation !== generationRef.current) return;
-        // Only the official avatar owns the synchronized audio/video pair.
-        // Another remote publisher must never replace its audio element mid-speech.
-        if (!isSimliAvatarPublisher(participant.identity)) return;
-        if (track.kind === Track.Kind.Video && videoRef.current) {
-          publication.setVideoQuality(VideoQuality.HIGH);
-          const videoTrack = track as RemoteVideoTrack;
-          if (attachedVideoRef.current) {
-            attachedVideoRef.current.detach(videoRef.current);
-          }
-          videoTrack.attach(videoRef.current);
-          attachedVideoRef.current = videoTrack;
-          setHasRemoteVideo(true);
-          setVideoMs((prev) => prev ?? Math.round(performance.now() - startedAt));
-        } else if (track.kind === Track.Kind.Audio && audioRef.current) {
-          const audioTrack = track as RemoteAudioTrack;
-          if (attachedAudioRef.current) {
-            attachedAudioRef.current.detach(audioRef.current);
-          }
-          audioTrack.attach(audioRef.current);
-          attachedAudioRef.current = audioTrack;
-          audioRef.current.muted = false;
-          audioRef.current.volume = 1;
-          void audioRef.current.play().catch(() => {
-            if (generation === generationRef.current) setAudioBlocked(true);
-          });
-        }
-      },
-    );
-
-    room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => {
-      if (track.kind === Track.Kind.Video && attachedVideoRef.current === track) {
-        if (videoRef.current) track.detach(videoRef.current);
-        attachedVideoRef.current = null;
-        setHasRemoteVideo(false);
-      } else if (track.kind === Track.Kind.Audio && attachedAudioRef.current === track) {
-        if (audioRef.current) track.detach(audioRef.current);
-        attachedAudioRef.current = null;
-      }
-    });
-
     room.on(RoomEvent.ParticipantAttributesChanged, (_changed, participant) => {
       if (generation !== generationRef.current) return;
       syncAgentState(participant);
-    });
-
-    room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
-      if (generation !== generationRef.current) return;
-      const localId = room.localParticipant.identity;
-      const remoteSpeaking = speakers.some((s) => s.identity !== localId);
-      const localSpeaking = speakers.some((s) => s.identity === localId);
-      if (remoteSpeaking) {
-        setActivity("speaking");
-      } else if (localSpeaking) {
-        setActivity("listening");
-      } else {
-        setActivity((current) => (current === "speaking" ? "listening" : current));
-      }
     });
 
     room.on(
@@ -517,7 +443,7 @@ export function EasyRentSimliLiveKitWidget({
           if (isUser) {
             setActivity(last?.final ? "thinking" : "listening");
           } else {
-            setActivity(last?.final ? "listening" : "speaking");
+            setActivity(last?.final && !playbackActiveRef.current ? "listening" : "speaking");
           }
         }
       },
@@ -549,7 +475,7 @@ export function EasyRentSimliLiveKitWidget({
         if (role === "user" && isFinal) {
           setActivity("thinking");
         } else if (role === "assistant") {
-          setActivity(isFinal ? "listening" : "speaking");
+          setActivity(isFinal && !playbackActiveRef.current ? "listening" : "speaking");
         }
       });
     } catch {
@@ -557,6 +483,43 @@ export function EasyRentSimliLiveKitWidget({
     }
 
     try {
+      if (info.publicOrigin.replace(/\/$/, "") !== window.location.origin) {
+        throw new Error("Origin browser berbeda dari MESHLITE_PUBLIC_ORIGIN. Buka URL localhost yang dikonfigurasi.");
+      }
+      const sdk = await loadMeshLite();
+      if (generation !== generationRef.current || !mediaHostRef.current) return;
+      const mediaAbort = new AbortController();
+      mediaAbortRef.current = mediaAbort;
+      const avatar = sdk.mount({
+        container: mediaHostRef.current, avatar: info.avatarId,
+        publishableKey: info.publishableKey,
+        sessionToken: () => sessionTokenFromAgent(room, mediaAbort.signal),
+        audio: "livekit", locale: "en", captions: "off", controls: "external",
+        languageControl: "external", appearance: "seamless", background: "opaque",
+        newSession: true,
+      });
+      avatarRef.current = avatar;
+      const link = avatar.attachLiveKit(room, { fallback: false });
+      linkRef.current = link;
+      const current = () => generation === generationRef.current;
+      link.on("ready", () => {
+        if (!current()) return;
+        setHasRemoteVideo(true);
+        setPhase("live");
+        setVideoMs((prev) => prev ?? Math.round(performance.now() - startedAt));
+      });
+      link.on("started", () => { if (current()) { playbackActiveRef.current = true; setActivity("speaking"); } });
+      link.on("finished", () => { if (current()) { playbackActiveRef.current = false; setActivity("listening"); } });
+      link.on("audio-blocked", () => { if (current()) setAudioBlocked(true); });
+      link.on("failed", () => {
+        if (!current()) return;
+        releaseRoom(); setPhase("error"); setActivity("idle");
+        setError("MeshLite belum berhasil menampilkan avatar. Periksa izin embed, origin dan kuota pada Console.");
+      });
+      avatar.on("error", () => {
+        if (!current()) return;
+        setNotice("SDK MeshLite melaporkan kendala. Periksa jaringan, origin dan paket embed.");
+      });
       await room.connect(info.url, info.roomToken);
       if (generation !== generationRef.current) {
         void room.disconnect().catch(() => undefined);
@@ -580,7 +543,6 @@ export function EasyRentSimliLiveKitWidget({
 
       startLocalMicMeter(room);
       setMuted(false);
-      setPhase("live");
       setActivity("listening");
     } catch (reason: unknown) {
       if (generation !== generationRef.current) return;
@@ -691,10 +653,10 @@ export function EasyRentSimliLiveKitWidget({
       }}
     >
       <section
-        className="avatar-panel lk-panel simli-livekit-panel"
+        className="avatar-panel lk-panel meshlite-livekit-panel"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="simli-livekit-title"
+        aria-labelledby="meshlite-livekit-title"
       >
         {/* Unified Status Header (Desktop + Mobile — Locked Design from Branch 1/4) */}
         <header className="lk-header">
@@ -703,9 +665,9 @@ export function EasyRentSimliLiveKitWidget({
               <Sparkles size={17} aria-hidden="true" />
             </span>
             <div className="lk-header-copy">
-              <p className="eyebrow">LiveKit 2/4 · feat/livekit-2-simli</p>
-              <h2 id="simli-livekit-title">
-                Simli<span className="lk-title-suffix"> · Easy Rent LiveKit</span>
+              <p className="eyebrow">LiveKit 3/4 · feat/livekit-3-meshlite</p>
+              <h2 id="meshlite-livekit-title">
+                MeshLite<span className="lk-title-suffix"> · Easy Rent LiveKit</span>
               </h2>
             </div>
           </div>
@@ -727,7 +689,7 @@ export function EasyRentSimliLiveKitWidget({
               className="icon-button lk-close-button"
               type="button"
               onClick={closeWidget}
-              aria-label="Akhiri sesi Simli dan tutup"
+              aria-label="Akhiri sesi MeshLite dan tutup"
             >
               <X size={19} aria-hidden="true" />
             </button>
@@ -740,7 +702,7 @@ export function EasyRentSimliLiveKitWidget({
               <AlertTriangle size={18} aria-hidden="true" />
               <span>PROVIDER_UNCONFIGURED</span>
             </div>
-            <h3>Kredensial Simli &amp; LiveKit Belum Lengkap</h3>
+            <h3>Kredensial MeshLite &amp; LiveKit Belum Lengkap</h3>
             <p>{unconfigured.message}</p>
 
             <div className="livekit-missing-grid">
@@ -759,7 +721,7 @@ export function EasyRentSimliLiveKitWidget({
 
               {unconfigured.missingProviderEnvVars.length > 0 ? (
                 <div className="livekit-missing-box">
-                  <h4>2. Simli Studio (Wajib)</h4>
+                  <h4>2. MeshLite Studio (Wajib)</h4>
                   <ul>
                     {unconfigured.missingProviderEnvVars.map((item) => (
                       <li key={item}>
@@ -814,17 +776,8 @@ export function EasyRentSimliLiveKitWidget({
             <div className="lk-workspace">
               {/* Primary Visual Stage: Dominant Left on Desktop, 63% Top Portrait on Mobile */}
               <div className="lk-stage-column">
-                <div className="lk-video-stage simli-lk-frame">
-                  <div className="simli-lk-media-host">
-                    <video
-                      ref={videoRef}
-                      autoPlay
-                      playsInline
-                      muted
-                      aria-label="Stream video avatar Simli LiveKit"
-                    />
-                    <audio ref={audioRef} autoPlay playsInline />
-                  </div>
+                <div className="lk-video-stage meshlite-lk-frame">
+                  <div className="meshlite-lk-media-host" ref={mediaHostRef} />
 
                   {!hasRemoteVideo ? (
                     <div className="avatar-video-placeholder">
@@ -837,12 +790,12 @@ export function EasyRentSimliLiveKitWidget({
                       </span>
                       <p>
                         {phase === "error"
-                          ? "Sesi Simli belum aktif"
+                          ? "Sesi MeshLite belum aktif"
                           : isLive
-                            ? "Menunggu video avatar Simli…"
+                            ? "Menunggu video avatar MeshLite…"
                             : phase === "connecting"
-                              ? "Menghubungkan ke Simli LiveKit"
-                              : "Simli LiveKit Siap Terhubung"}
+                              ? "Menghubungkan ke MeshLite LiveKit"
+                              : "MeshLite LiveKit Siap Terhubung"}
                       </p>
                       <span>
                         {phase === "ready"
@@ -873,14 +826,14 @@ export function EasyRentSimliLiveKitWidget({
                         ? latestMessage.text
                         : isLive
                           ? `“${UNIFORM_GREETING}” — mulai bicara lewat mikrofon…`
-                          : "Ketuk Mulai di bawah untuk mengaktifkan mikrofon & suara avatar Simli."}
+                          : "Ketuk Mulai di bawah untuk mengaktifkan mikrofon & suara avatar MeshLite."}
                     </span>
                   </button>
 
                   {joinMs !== null || videoMs !== null ? (
                     <div className="lk-stage-telemetry" role="status">
                       {joinMs !== null ? <span>Join {joinMs}ms</span> : null}
-                      {videoMs !== null ? <span>Video {videoMs}ms</span> : null}
+                      {videoMs !== null ? <span>Avatar {videoMs}ms</span> : null}
                     </div>
                   ) : null}
                 </div>
@@ -940,11 +893,11 @@ export function EasyRentSimliLiveKitWidget({
                       <span>
                         <AudioLines size={20} aria-hidden="true" />
                       </span>
-                      <p>Percakapan Simli LiveKit muncul di sini</p>
+                      <p>Percakapan MeshLite LiveKit muncul di sini</p>
                       <small>
                         {isLive
-                          ? "Agent Simli bergabung & menyapa otomatis. Bicara dalam Bahasa Indonesia, Inggris, atau bahasa lain."
-                          : "Klik Mulai di bar kontrol bawah untuk mengaktifkan video Simli, audio & mikrofon."}
+                          ? "Agent MeshLite bergabung & menyapa otomatis. Bicara dalam Bahasa Indonesia, Inggris, atau bahasa lain."
+                          : "Klik Mulai di bar kontrol bawah untuk mengaktifkan video MeshLite, audio & mikrofon."}
                       </small>
                     </div>
                   ) : (
@@ -1134,7 +1087,7 @@ export function EasyRentSimliLiveKitWidget({
                   <div className="lk-drawer-handle" aria-hidden="true" />
                   <div className="lk-drawer-header">
                     <div>
-                      <p className="eyebrow">Easy Rent Bali · Simli Multilingual</p>
+                      <p className="eyebrow">Easy Rent Bali · MeshLite Multilingual</p>
                       <h3>Riwayat Live Transcript</h3>
                     </div>
                     <button
@@ -1226,7 +1179,7 @@ export function EasyRentSimliLiveKitWidget({
         )}
 
         <footer className="avatar-panel-footer lk-desktop-footer">
-          Simli LiveKit Plugin (2/4) <span>·</span> Deepgram <code>nova-3 (multi)</code> +{" "}
+          MeshLite LiveKit Plugin (3/4) <span>·</span> Deepgram <code>nova-3 (multi)</code> +{" "}
           <code>gpt-6-luna</code> + Edge TTS <code>id-ID-ArdiNeural</code> <span>·</span> Dual
           Design Desktop &amp; Mobile
         </footer>

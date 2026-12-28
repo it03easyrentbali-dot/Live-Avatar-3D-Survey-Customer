@@ -1,13 +1,13 @@
-"""Explicit audio policy for the Simli adapter (no model or voice overrides)."""
+"""Shared deterministic turn policy for avatar outputs (no model or voice overrides)."""
 from livekit.agents.voice.turn import TurnHandlingOptions
 
 
 
-def simli_turn_handling() -> TurnHandlingOptions:
-    """Keep VAD behavior deterministic across dev/start and honor Simli capabilities.
+def avatar_turn_handling() -> TurnHandlingOptions:
+    """Keep VAD behavior deterministic across dev/start and honor avatar capabilities.
 
     This is a shared turn-policy candidate for later provider branches. Automatic
-    resume is disabled specifically because the Simli output cannot pause.
+    resume is disabled specifically because the data-stream output cannot pause.
     Intentional voice interruption and the UI interrupt command remain enabled.
     """
     return {

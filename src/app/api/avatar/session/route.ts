@@ -1,6 +1,5 @@
 import { createAnamSessionToken } from "@/lib/providers/anam";
 import { createBitHumanSession } from "@/lib/providers/bithuman";
-import { createSimliSession } from "@/lib/providers/simli";
 import { getActiveAvatarProvider, isProviderEnabled, missingProviderCredentials, providerCredentialsReady } from "@/lib/providers/registry";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +22,7 @@ export async function POST(request: Request): Promise<Response> {
     }
     return createBitHumanSession(fingerprint);
   }
-  if (provider === "simli") return createSimliSession();
+  if (provider === "simli") return Response.json({ code: "PROVIDER_DISABLED", error: "Simli tersedia di branch kandidat 2/4." }, { status: 403 });
   if (provider === "protoface") {
     return Response.json({ provider, session: { embedId: process.env.PROTOFACE_EMBED_ID?.trim() } }, { headers: { "Cache-Control": "no-store" } });
   }

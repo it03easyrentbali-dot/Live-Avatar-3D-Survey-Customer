@@ -8,9 +8,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "..");
 
-const BRANCH_NAME = "feat/livekit-2-simli";
-const BRANCH_DEFAULT_PROVIDER = "simli";
-const CANDIDATE_LABEL = "2/4 — Simli (LiveKit Real-Time Video Avatar)";
+const BRANCH_NAME = "feat/livekit-3-meshlite";
+const BRANCH_DEFAULT_PROVIDER = "meshlite";
+const CANDIDATE_LABEL = "3/4 — MeshLite (LiveKit On-device Avatar)";
 const HOST = process.env.HOST?.trim() || "127.0.0.1";
 const PORT = process.env.PORT?.trim() || "3000";
 const AGENT_ONLY = process.argv.includes("--agent-only");
@@ -18,7 +18,7 @@ const AGENT_ONLY = process.argv.includes("--agent-only");
 const PROVIDER_ENV_REQUIREMENTS = {
   spatialreal: ["SPATIALREAL_API_KEY", "SPATIALREAL_APP_ID", "SPATIALREAL_AVATAR_ID"],
   simli: ["SIMLI_API_KEY", "SIMLI_FACE_ID"],
-  meshlite: ["MESHLITE_API_KEY", "MESHLITE_AVATAR_ID"],
+  meshlite: ["MESHLITE_API_KEY", "MESHLITE_AVATAR_ID", "MESHLITE_PUBLISHABLE_KEY", "MESHLITE_PUBLIC_ORIGIN"],
   bithuman: ["BITHUMAN_API_SECRET", "BITHUMAN_MODEL_PATH"],
 };
 

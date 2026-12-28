@@ -1,6 +1,6 @@
 import { BRANCH_IMPLEMENTED_PROVIDERS } from "@/lib/livekit/branch-config";
 import { getActiveLiveKitProvider, getProviderSummary } from "@/lib/livekit/registry";
-import { createSimliLiveKitSession } from "@/lib/livekit/simli";
+import { createMeshLiteLiveKitSession } from "@/lib/livekit/meshlite";
 
 export const dynamic = "force-dynamic";
 
@@ -28,8 +28,8 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  if (provider === "simli") {
-    return createSimliLiveKitSession();
+  if (provider === "meshlite") {
+    return createMeshLiteLiveKitSession();
   }
 
   return Response.json(

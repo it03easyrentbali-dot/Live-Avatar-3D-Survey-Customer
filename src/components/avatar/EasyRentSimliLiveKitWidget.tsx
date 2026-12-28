@@ -847,7 +847,7 @@ export function EasyRentSimliLiveKitWidget({
                       <span>
                         {phase === "ready"
                           ? "Klik Mulai di bawah untuk menyalakan video & suara avatar"
-                          : "WebRTC real-time video · Deepgram + Luna + ElevenLabs"}
+                          : "WebRTC real-time video · Deepgram + Luna + Edge TTS"}
                       </span>
                     </div>
                   ) : null}
@@ -914,7 +914,7 @@ export function EasyRentSimliLiveKitWidget({
               <aside className="lk-desktop-transcript" aria-label="Live Transcript Desktop">
                 <div className="conversation-heading">
                   <div>
-                    <p className="eyebrow">LiveKit Multilingual · Deepgram + Luna + ElevenLabs</p>
+                    <p className="eyebrow">LiveKit Multilingual · Deepgram + Luna + Edge TTS</p>
                     <h3>Live transcript</h3>
                   </div>
                   {isLive ? (
@@ -1016,7 +1016,7 @@ export function EasyRentSimliLiveKitWidget({
             <div className="lk-control-bar">
               <div className="lk-mobile-quickstrip">
                 <span className="lk-quickstrip-meta">
-                  ID / EN / Multibahasa · Deepgram + Luna + ElevenLabs
+                  ID / EN / Multibahasa · Deepgram + Luna + Edge TTS
                 </span>
                 <button
                   type="button"
@@ -1227,7 +1227,7 @@ export function EasyRentSimliLiveKitWidget({
 
         <footer className="avatar-panel-footer lk-desktop-footer">
           Simli LiveKit Plugin (2/4) <span>·</span> Deepgram <code>nova-3 (multi)</code> +{" "}
-          <code>gpt-6-luna</code> + ElevenLabs <code>eleven_flash_v2_5</code> <span>·</span> Dual
+          <code>gpt-6-luna</code> + Edge TTS <code>id-ID-ArdiNeural</code> <span>·</span> Dual
           Design Desktop &amp; Mobile
         </footer>
       </section>

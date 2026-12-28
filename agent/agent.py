@@ -4,7 +4,7 @@ Core unified pipeline (Seksi 2 master plan — identical to Branch 1/4 for apple
 - Transport : LiveKit Cloud WebRTC (explicit agent_name="easyrent-simli")
 - STT       : Deepgram `nova-3` (`language="multi"`, `endpointing_ms=300`)
 - LLM       : Shared LLM (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` = `gpt-6-luna`)
-- TTS       : ElevenLabs `eleven_flash_v2_5` (native Simli `pcm_16000`, same voice `Eric`)
+- TTS       : Edge online TTS `id-ID-ArdiNeural` (shared PCM 16kHz)
 - Avatar    : Simli (`livekit-plugins-simli`, `simli.AvatarSession`)
 
 Default provider is locked to `simli` on branch `feat/livekit-2-simli`
@@ -25,19 +25,16 @@ from typing import Any
 
 from dotenv import load_dotenv
 from livekit.agents import Agent, AgentSession, AutoSubscribe, JobContext, JobProcess, WorkerOptions, cli, room_io
-from livekit.plugins import cartesia, deepgram, elevenlabs, openai, silero, simli
+from livekit.plugins import deepgram, openai, silero, simli
 
 from knowledge import UNIFORM_GREETING, build_easyrent_instructions
-from simli_audio_policy import SIMLI_TTS_ENCODING, simli_turn_handling
+from simli_audio_policy import simli_turn_handling
+from edge_tts_adapter import shared_edge_tts, EDGE_VOICE
 
 # Locked default fallback & explicit agent dispatch name for branch `feat/livekit-2-simli`
 BRANCH_DEFAULT_LIVEKIT_PROVIDER = "simli"
 AGENT_NAME = "easyrent-simli"
 VALID_PROVIDERS = {"spatialreal", "simli", "meshlite", "bithuman"}
-
-# Verified male conversational ElevenLabs voice (identical across branches for apple-to-apple eval)
-# Eric - Smooth, Trustworthy (male, conversational). Override anytime via ELEVENLABS_VOICE_ID.
-DEFAULT_ELEVENLABS_MALE_VOICE_ID = "cjVigY5qzO86Huf0OWal"
 
 AGENT_DIR = Path(__file__).resolve().parent
 ROOT_DIR = AGENT_DIR.parent
@@ -83,12 +80,6 @@ def _normalize_openai_base_url(url: str) -> str:
     return f"{cleaned}/v1"
 
 
-def _resolve_elevenlabs_voice_id() -> str:
-    if _is_configured("ELEVENLABS_VOICE_ID"):
-        return os.environ["ELEVENLABS_VOICE_ID"].strip()
-    return DEFAULT_ELEVENLABS_MALE_VOICE_ID
-
-
 def _resolve_simli_credentials() -> tuple[str, str]:
     api_key = os.getenv("SIMLI_API_KEY", "").strip()
     face_id = os.getenv("SIMLI_FACE_ID", "").strip() or os.getenv("FACE_ID_SIMLI", "").strip()
@@ -108,8 +99,6 @@ def inspect_readiness() -> dict[str, Any]:
 
     has_openai = _is_configured("OPENAI_API_KEY")
     has_deepgram = _is_configured("DEEPGRAM_API_KEY")
-    has_elevenlabs = _is_configured("ELEVENLABS_API_KEY") or _is_configured("ELEVEN_API_KEY")
-    has_cartesia = _is_configured("CARTESIA_API_KEY")
     has_shared_llm = all(_is_configured(k) for k in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"))
     has_luna_llm = all(_is_configured(k) for k in ("LUNA_API_BASE_URL", "LUNA_API_KEY", "LUNA_MODEL"))
 
@@ -123,23 +112,13 @@ def inspect_readiness() -> dict[str, Any]:
             else (f"luna-fallback:{os.getenv('LUNA_MODEL', '').strip()}" if has_luna_llm else None)
         )
     )
-    tts_name = (
-        f"elevenlabs:{os.getenv('ELEVENLABS_MODEL', 'eleven_flash_v2_5').strip() or 'eleven_flash_v2_5'}:{SIMLI_TTS_ENCODING}(male)"
-        if has_elevenlabs
-        else (
-            f"cartesia:{os.getenv('CARTESIA_MODEL', 'sonic-3').strip() or 'sonic-3'}"
-            if has_cartesia
-            else ("openai:gpt-4o-mini-tts(ash)" if has_openai else None)
-        )
-    )
+    tts_name = f"edge-tts:{EDGE_VOICE}:pcm_16000"
 
     missing_voice: list[str] = []
     if not stt_name:
         missing_voice.append("DEEPGRAM_API_KEY (atau OPENAI_API_KEY)")
     if not llm_name:
         missing_voice.append("LLM_BASE_URL + LLM_API_KEY + LLM_MODEL (atau OPENAI_API_KEY)")
-    if not tts_name:
-        missing_voice.append("ELEVENLABS_API_KEY (atau CARTESIA_API_KEY / OPENAI_API_KEY)")
 
     return {
         "provider": provider,
@@ -149,7 +128,7 @@ def inspect_readiness() -> dict[str, Any]:
         "stt": stt_name,
         "llm": llm_name,
         "tts": tts_name,
-        "elevenlabs_voice_id": _resolve_elevenlabs_voice_id(),
+        "tts_voice": EDGE_VOICE,
         "missing_core": missing_core,
         "missing_provider": missing_provider,
         "missing_voice": missing_voice,
@@ -195,41 +174,9 @@ def _build_voice_components():
     else:
         raise RuntimeError("PROVIDER_UNCONFIGURED: missing LLM key (LLM_* or OPENAI_API_KEY)")
 
-    # 3. TTS: ElevenLabs `eleven_flash_v2_5` multilingual low-latency (Seksi 2 standard)
-    # Identical male voice (`Eric`) + smooth PCM chunk schedule across all 4 branches.
-    if _is_configured("ELEVENLABS_API_KEY") or _is_configured("ELEVEN_API_KEY"):
-        eleven_api_key = (
-            os.getenv("ELEVENLABS_API_KEY", "").strip()
-            or os.getenv("ELEVEN_API_KEY", "").strip()
-        )
-        tts = elevenlabs.TTS(
-            api_key=eleven_api_key,
-            voice_id=_resolve_elevenlabs_voice_id(),
-            model=os.getenv("ELEVENLABS_MODEL", "eleven_flash_v2_5").strip() or "eleven_flash_v2_5",
-            # Adapter-specific transport format; model, voice and chunk schedule stay shared.
-            # LiveKit already resamples 24kHz correctly, but native PCM removes that stage.
-            encoding=SIMLI_TTS_ENCODING,
-            auto_mode=False,
-            chunk_length_schedule=[120, 160, 250, 290],
-        )
-    elif _is_configured("CARTESIA_API_KEY"):
-        cartesia_kwargs: dict[str, Any] = {
-            "model": os.getenv("CARTESIA_MODEL", "sonic-3").strip() or "sonic-3",
-            "language": os.getenv("CARTESIA_LANGUAGE", "").strip() or None,
-        }
-        if _is_configured("CARTESIA_VOICE_ID"):
-            cartesia_kwargs["voice"] = os.environ["CARTESIA_VOICE_ID"].strip()
-        tts = cartesia.TTS(**cartesia_kwargs)
-    elif _is_configured("OPENAI_API_KEY"):
-        tts = openai.TTS(
-            model="gpt-4o-mini-tts",
-            voice=os.getenv("OPENAI_TTS_VOICE", "ash").strip() or "ash",
-            instructions="Speak warmly, naturally, and concisely in a friendly male voice matching the exact language of the text.",
-        )
-    else:
-        raise RuntimeError(
-            "PROVIDER_UNCONFIGURED: missing TTS key (ELEVENLABS_API_KEY, CARTESIA_API_KEY, or OPENAI_API_KEY)"
-        )
+    # 3. Shared research TTS: native Indonesian male Ardi, same voice/rate on all
+    # remaining providers. Full-reply buffering avoids per-sentence early-close gaps.
+    tts = shared_edge_tts()
 
     return stt, llm, tts
 
@@ -336,7 +283,7 @@ def main() -> None:
         readiness["stt"],
         readiness["llm"],
         readiness["tts"],
-        readiness["elevenlabs_voice_id"],
+        readiness["tts_voice"],
     )
     cli.run_app(
         WorkerOptions(

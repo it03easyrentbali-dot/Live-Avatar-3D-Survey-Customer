@@ -1,13 +1,13 @@
 """Regression checks against the installed SDK, without network/credentials."""
 import unittest
 from livekit.agents import AgentSession
-from livekit.plugins import elevenlabs
+from edge_tts_adapter import EdgeTTS
 from livekit.plugins.simli.avatar import SAMPLE_RATE
-from simli_audio_policy import SIMLI_TTS_ENCODING, simli_turn_handling
+from simli_audio_policy import simli_turn_handling
 
 class AudioPolicyTests(unittest.TestCase):
     def test_native_format_agrees_with_actual_plugin(self):
-        tts=elevenlabs.TTS(api_key='local-test-only',encoding=SIMLI_TTS_ENCODING,model='eleven_flash_v2_5',auto_mode=False,chunk_length_schedule=[120,160,250,290])
+        tts=EdgeTTS()
         self.assertEqual(tts.sample_rate,SAMPLE_RATE)
         self.assertEqual(tts.num_channels,1)
     def test_dev_does_not_auto_select_adaptive_interruption(self):

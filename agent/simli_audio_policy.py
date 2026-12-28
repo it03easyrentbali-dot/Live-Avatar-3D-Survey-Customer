@@ -1,7 +1,6 @@
 """Explicit audio policy for the Simli adapter (no model or voice overrides)."""
 from livekit.agents.voice.turn import TurnHandlingOptions
 
-SIMLI_TTS_ENCODING = "pcm_16000"
 
 
 def simli_turn_handling() -> TurnHandlingOptions:

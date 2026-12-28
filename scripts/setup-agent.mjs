@@ -17,18 +17,8 @@ if (!hasUv) {
   process.exit(1);
 }
 
-console.log("[agent:setup] Membuat Python 3.12 virtualenv di agent/.venv ...");
-if (!run("uv", ["venv", "--python", "3.12", ".venv"])) {
-  process.exit(1);
-}
-
-const venvPython =
-  process.platform === "win32"
-    ? path.join(AGENT_DIR, ".venv", "Scripts", "python.exe")
-    : path.join(AGENT_DIR, ".venv", "bin", "python");
-
-console.log("[agent:setup] Memasang dependencies LiveKit Agents + Simli plugin ...");
-if (!run("uv", ["pip", "install", "--python", venvPython, "-r", "pyproject.toml"])) {
+console.log("[agent:setup] Menyinkronkan Python 3.12 + dependency terkunci di agent/.venv ...");
+if (!run("uv", ["sync", "--locked", "--python", "3.12"])) {
   process.exit(1);
 }
 

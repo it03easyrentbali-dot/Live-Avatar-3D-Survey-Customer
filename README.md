@@ -1,5 +1,8 @@
 # Easy Rent Bali AI Avatar Benchmark
 
+> Update riset 2026-12-28: kelancaran Simli dengan Eric sudah **ACC user**. TTS sekarang memakai shared `edge-tts` / `id-ID-ArdiNeural`, PCM mono16k; STT nova-3 multi dan LLM gpt-6-luna tetap. Catatan lama ElevenLabs di bawah adalah historis. Edge memerlukan jaringan ke layanan Microsoft, tidak memakai API key, dan tidak menjanjikan unlimited/SLA. Go-Live: evaluasi Azure AI Speech resmi Ardi atau ElevenLabs Starter dengan voice native ID.
+
+
 > **Current branch: `feat/livekit-2-simli` (2026-12-28).** The final LiveKit evaluation uses the shared Deepgram → Luna → ElevenLabs → Simli pipeline. The earlier provider/Studio sections below are historical. Start with `npm run dev` and open <http://localhost:3000>. Audio-continuity hardening is ready for listening acceptance; the physical-device stutter is **not yet confirmed resolved**. See [Simli audio QA](docs/qa/simli-audio-continuity.md). No production deployment.
 
 Standalone local benchmark for Easy Rent Bali live avatar candidates. Evaluation coverage is 4/4: Anam, bitHuman and Simli are retained; Protoface is the fourth candidate for the cartoon slot. Beyond Presence remains available as a historical alternative but is not in the active matrix. This does not mean all four passed live acceptance.

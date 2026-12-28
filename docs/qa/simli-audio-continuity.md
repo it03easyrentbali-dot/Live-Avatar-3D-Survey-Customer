@@ -1,3 +1,5 @@
+> Pembaruan: user telah ACC kelancaran Eric. Pengujian berikutnya memakai shared Edge Ardi Indonesia; hasil Eric berikut adalah baseline historis, tidak boleh disamakan dengan acceptance Ardi. Lihat `docs/qa/edge-tts-research.md`.
+
 # Simli audio continuity checkpoint — 2026-12-28
 
 Scope: `feat/livekit-2-simli`, based on `6f44bb6`. Stop before MeshLite until the user approves listening quality. No production deployment.

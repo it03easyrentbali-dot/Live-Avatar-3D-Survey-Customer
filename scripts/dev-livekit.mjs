@@ -58,8 +58,6 @@ function inspectStatus(envMap) {
 
   const hasOpenAI = envMap.has("OPENAI_API_KEY");
   const hasDeepgram = envMap.has("DEEPGRAM_API_KEY");
-  const hasCartesia = envMap.has("CARTESIA_API_KEY");
-  const hasElevenLabs = envMap.has("ELEVENLABS_API_KEY");
   const hasCustomLlm =
     envMap.has("LLM_BASE_URL") && envMap.has("LLM_API_KEY") && envMap.has("LLM_MODEL");
   const hasLunaLlm =
@@ -73,18 +71,11 @@ function inspectStatus(envMap) {
       : hasLunaLlm
         ? "Luna Fallback"
         : null;
-  const tts = hasElevenLabs
-    ? "ElevenLabs Flash v2.5"
-    : hasCartesia
-      ? "Cartesia Sonic-3"
-      : hasOpenAI
-        ? "OpenAI TTS"
-        : null;
+  const tts = "Edge TTS · id-ID-ArdiNeural (research)";
 
   const missingVoice = [];
   if (!stt) missingVoice.push("DEEPGRAM_API_KEY (atau OPENAI_API_KEY)");
   if (!llm) missingVoice.push("LLM_BASE_URL + LLM_API_KEY + LLM_MODEL (atau OPENAI_API_KEY)");
-  if (!tts) missingVoice.push("ELEVENLABS_API_KEY (atau CARTESIA_API_KEY / OPENAI_API_KEY)");
 
   const ready = missingCore.length === 0 && missingProvider.length === 0 && missingVoice.length === 0;
   return {

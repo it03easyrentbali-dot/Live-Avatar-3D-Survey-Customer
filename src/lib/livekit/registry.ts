@@ -121,8 +121,6 @@ export function inspectVoicePipelineEnv(): {
 } {
   const hasOpenAI = isEnvValueConfigured("OPENAI_API_KEY");
   const hasDeepgram = isEnvValueConfigured("DEEPGRAM_API_KEY");
-  const hasCartesia = isEnvValueConfigured("CARTESIA_API_KEY");
-  const hasElevenLabs = isEnvValueConfigured("ELEVENLABS_API_KEY");
   const hasCustomLlm =
     isEnvValueConfigured("LLM_BASE_URL") &&
     isEnvValueConfigured("LLM_API_KEY") &&
@@ -140,18 +138,11 @@ export function inspectVoicePipelineEnv(): {
       : hasLunaLlm
         ? "Luna Fallback"
         : null;
-  const tts = hasElevenLabs
-    ? "ElevenLabs Flash v2.5"
-    : hasCartesia
-      ? "Cartesia Sonic-3"
-      : hasOpenAI
-        ? "OpenAI TTS"
-        : null;
+  const tts = "Edge TTS · id-ID-ArdiNeural (research)";
 
   const missingVoiceEnvVars: string[] = [];
   if (!stt) missingVoiceEnvVars.push("DEEPGRAM_API_KEY (atau OPENAI_API_KEY)");
   if (!llm) missingVoiceEnvVars.push("LLM_BASE_URL + LLM_API_KEY + LLM_MODEL (atau OPENAI_API_KEY)");
-  if (!tts) missingVoiceEnvVars.push("ELEVENLABS_API_KEY (atau CARTESIA_API_KEY / OPENAI_API_KEY)");
 
   return { stt, llm, tts, missingVoiceEnvVars };
 }

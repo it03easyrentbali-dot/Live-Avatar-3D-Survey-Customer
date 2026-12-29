@@ -65,3 +65,7 @@ The adapter now reports `BITHUMAN_AUTH_TIMEOUT` in Indonesian when token authori
 The historical HTTP403 `PLAN_REQUIRED` remains a separate confirmed Cloud eligibility blocker. These message/cleanup regressions use a mocked HTTP/SDK boundary; they do **not** certify provider availability, live rendering or voice acceptance. Account purchase/upgrade is not authorized.
 
 Follow-up verification: lint, TypeScript, production build and agent readiness PASS; 13 Python tests (7Cloud + 6Edge) and 5Bun tests PASS. Browser **simulated error** QA at actual1440×900 and390×844 confirms ERROR, correct inactive labels and zero horizontal overflow. Close removes panel and all media elements. No vendor session was started. The owned browser sessions were closed. The local dev server was restarted for setup review.
+
+## Reopened investigation from final PDF
+
+See [the provider access addendum](provider-access-reinvestigation.md). Fresh unchanged-key tests found responsive and stalled routes among official DNS addresses. The Cloud adapter now selects a responsive route through bounded read-only validation, reuses that connection for mint and the real SDK, and closes unused connections. No API hostname/credential/pipeline change. The measured SDK retest reached mint200 in1045ms and then Cloud403 `PLAN_REQUIRED`; the account endpoint confirmed an active Free account. This is a transport improvement, **not** live-avatar acceptance or an entitlement workaround. The final PDF remains owned by Antigravity and was preserved.

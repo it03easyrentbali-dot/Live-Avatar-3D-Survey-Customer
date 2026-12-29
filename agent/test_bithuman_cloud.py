@@ -4,9 +4,10 @@ import os
 import unittest
 from unittest.mock import patch,AsyncMock
 from types import SimpleNamespace
-from bithuman_cloud import mint_runtime_token,start_cloud_avatar,CloudSessionError,AVATAR_IDENTITY
+from bithuman_cloud import mint_runtime_token,start_cloud_avatar,CloudSessionError,AVATAR_IDENTITY,RoutedCloudAvatarSession,CLOUD_URL
 from livekit.plugins import bithuman
 from livekit.agents import APIStatusError
+from livekit.agents import APIConnectOptions
 
 class Response:
     status=200
@@ -14,12 +15,18 @@ class Response:
     async def __aenter__(self):return self
     async def __aexit__(self,*a):pass
 class HTTP:
-    def __init__(self,response):self.response=response;self.calls=[]
+    def __init__(self,response):self.response=response;self.calls=[];self.close=AsyncMock()
     def post(self,url,**kw):self.calls.append((url,kw));return self.response
     async def __aenter__(self):return self
     async def __aexit__(self,*a):pass
 
 class CloudTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.routed_http = HTTP(Response())
+        self.route_patch = patch('bithuman_cloud.open_cloud_http', AsyncMock(return_value=self.routed_http))
+        self.route_patch.start()
+        self.addCleanup(self.route_patch.stop)
+
     async def test_mint_scope_room_and_response_contract(self):
         http=HTTP(Response())
         with patch('bithuman_cloud.aiohttp.ClientSession',return_value=http):
@@ -44,6 +51,7 @@ class CloudTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(avatar._api_secret,'scoped-room-token')
         self.assertEqual(avatar._model,'expression-2')
         self.assertEqual(avatar.avatar_identity,AVATAR_IDENTITY)
+        self.assertIs(avatar._ensure_http_session(),self.routed_http)
         with patch.object(avatar,'_send_request_with_retry',AsyncMock()) as send:
             await avatar._send_json_request('wss://local.invalid','short-lived-lk-token','one-room')
         request=send.await_args.kwargs
@@ -61,6 +69,7 @@ class CloudTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('Creator',str(result.exception))
         self.assertNotIn('should-not-appear',str(result.exception))
         close.assert_awaited_once()
+        self.routed_http.close.assert_awaited_once()
 
     async def test_mint_cancellation_propagates(self):
         class Waiting(Response):
@@ -71,12 +80,32 @@ class CloudTests(unittest.IsolatedAsyncioTestCase):
             task.cancel()
             with self.assertRaises(asyncio.CancelledError):await task
 
+    async def test_actual_sdk_sends_one_start_on_selected_session_with_scoped_token(self):
+        class Refused(Response):
+            status=403
+            ok=False
+            async def text(self):return '{"error":{"code":"PLAN_REQUIRED"}}'
+        http=HTTP(Refused())
+        avatar=RoutedCloudAvatarSession(http=http,api_url=CLOUD_URL,api_secret='scoped-token',avatar_id='A',model='expression-2',conn_options=APIConnectOptions(max_retry=0,timeout=20))
+        try:
+            with self.assertRaises(APIStatusError) as result:
+                await avatar._send_json_request('wss://local.invalid','short-lived-lk-token','one-room')
+            self.assertEqual(result.exception.status_code,403)
+            self.assertEqual(len(http.calls),1)
+            url,kw=http.calls[0]
+            self.assertEqual(url,CLOUD_URL)
+            self.assertEqual(kw['headers']['api-secret'],'scoped-token')
+            self.assertEqual(kw['json']['model'],'expression-2')
+        finally:
+            await avatar.aclose()
+        http.close.assert_awaited_once()
+
     async def test_mint_timeout_is_safe_and_stops_before_avatar_start(self):
         class TimedOut(Response):
             async def __aenter__(self):
                 raise asyncio.TimeoutError('private-upstream-detail')
         http = HTTP(TimedOut())
-        with patch('bithuman_cloud.aiohttp.ClientSession', return_value=http), patch.object(bithuman.AvatarSession, 'start', AsyncMock()) as start:
+        with patch('bithuman_cloud.open_cloud_http', AsyncMock(return_value=http)), patch.object(bithuman.AvatarSession, 'start', AsyncMock()) as start:
             with self.assertRaises(CloudSessionError) as result:
                 await start_cloud_avatar(object(), SimpleNamespace(name='one-room'), master_secret='private-master', agent_code='A', livekit_url='wss://local.invalid')
         message = str(result.exception)
@@ -88,6 +117,7 @@ class CloudTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(http.calls), 1)
         self.assertEqual(http.calls[0][1]['timeout'].total, 20)
         start.assert_not_awaited()
+        http.close.assert_awaited_once()
 
     async def test_cloud_start_timeout_is_distinct_and_closes_plugin(self):
         with patch('bithuman_cloud.mint_runtime_token', AsyncMock(return_value='scoped-room-token')), patch.object(bithuman.AvatarSession, 'start', AsyncMock(side_effect=asyncio.TimeoutError('private-upstream-detail'))), patch.object(bithuman.AvatarSession, 'aclose', AsyncMock()) as close:

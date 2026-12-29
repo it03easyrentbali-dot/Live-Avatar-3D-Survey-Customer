@@ -61,3 +61,21 @@ Referensi resmi yang diperiksa ulang:
 - https://docs.bithuman.ai/platforms/livekit
 
 Periksa hasil verifikasi lokal dan source publikasi terbaru pada jurnal tugas. Bukti raw request/body/token tidak disertakan dalam dokumen ini.
+
+## Audit screenshot Console user — 29 Desember 2026
+
+Sepuluh screenshot Console diperiksa dan dicocokkan dengan konfigurasi lokal, tanpa menyalin key atau mengubah akun.
+
+| Bukti screenshot | Audit terhadap konfigurasi / arti temuan |
+| :--- | :--- |
+| MeshLite Projects: website `http://localhost:3000`, Test site | Origin dan environment Test sesuai template, root env, dan agent env. Jangan mengganti browser ke127.0.0.1 atau port lain tanpa mencocokkan origin. |
+| MeshLite project dan avatar Thomas pada Identifiers | Project ID dan avatar ID cocok di ketiga file lokal. Tidak ada alasan dari screenshot ini untuk mengganti avatar/project. |
+| MeshLite key disamarkan pada For developers | Prefix environment dan penanda suffix yang terlihat cocok dengan konfigurasi lokal. Ini hanya kecocokan penanda, bukan pembuktian penuh isi key atau penerimaan autentikasi server. Publishable key lokal juga Test; screenshot tidak menampilkan seluruh pasangan key/statusnya. |
+| MeshLite “Waiting for the code” dan tab “Code to paste” aktif | Tidak membuktikan penyebab401. Isi tab **LiveKit agent** belum terbuka pada screenshot; instruksi khusus Console itulah bukti yang masih diperlukan untuk membandingkan integrasi dengan dokumentasi publik. Jangan menyimpulkan bahwa project/origin belum diatur. |
+| bitHuman Studio: Kadek, Expression2 | Agent code cocok dengan konfigurasi lokal. Keberadaan model dan kemampuan Launch di Studio tidak membuktikan entitlement Cloud API/SDK. |
+| bitHuman Share: Private, Public off, Embed off | Pengaturan jalur share/embed. Tidak mengubah diagnosis Cloud403PLAN_REQUIRED; tidak perlu menyalakan Public/Embed untuk mengatasi gate paket pada integrasi LiveKit yang sedang diuji. |
+| bitHuman Credits:48 kredit paket tersisa, top-up0 | Kredit tersedia bukan bukti akses API/SDK. Tidak diklaim habis kredit; error yang teramati adalah PLAN_REQUIRED. |
+| bitHuman Plan: “Your plan” pada Free, “Talk on bithuman.ai. API and SDK from Creator.” | Mengonfirmasi secara eksplisit bahwa akun Free saat ini tidak membuka API/SDK yang dibutuhkan integrasi ini. Creator pada screenshot tercantum$20/bulan dengan API/SDK/embed; tidak ada pembelian dilakukan. |
+| bitHuman Developer: API Secrets tersedia | Bisa membuat/melihat key tidak berarti API Cloud diizinkan oleh paket akun. Key yang ada tetap dipertahankan; jangan revoke/generate ulang. |
+
+Tidak ada request vendor atau uji render baru pada audit screenshot ini. Kedua kandidat tetap BLOCKED berdasarkan hasil request sebelumnya. Untuk MeshLite, bukti berikutnya adalah teks/kode dari tab **LiveKit agent** project yang sama (nilai secret/token dihapus), bukan key baru. Untuk bitHuman, aktivasi akses API/SDK oleh pemilik/vendor tetap menjadi gate; screenshot saja tidak mengaktifkannya. Audit ini tidak mengubah source aplikasi, environment, provider, maupun PDF Antigravity.

@@ -1,8 +1,6 @@
-# MeshLite LiveKit worker — kandidat3/4
+# Easy Rent Bali worker — bitHuman Cloud4/4
 
-Branch `feat/livekit-3-meshlite`, based on final Simli `4594315`.
-
-Pipeline: Silero VAD → Deepgram nova-3 multi → shared sub2api gpt-6-luna → shared Edge Ardi (PCM16k) → official MeshLite plugin0.4.0. Browser SDK1.11.85 uses LiveKit data-stream audio, not a remote audio/video participant. Secret key stays in this Python worker; visitor receives a single-use session token over point-to-point RPC. Public origin is configured server-side.
+Official Python plugin1.9.7/runtime2.12.12, Cloud agent code, Expression2. No `.imx` file is needed. Shared Deepgram nova-3 multi → sub2api gpt-6-luna → Edge Ardi PCM16k is inherited unchanged from final Simli.
 
 ```sh
 npm run agent:setup
@@ -10,10 +8,10 @@ agent/.venv/bin/python agent/agent.py --check
 npm run dev
 ```
 
-Setup uses `uv sync --locked --python 3.12`; it reuses agent/.venv. `--check` only checks configuration/pickling, not vendor authentication. Use the exact configured origin <http://localhost:3000>.
+Setup uses `uv sync --locked --python 3.12`. Fill only the ignored local template: BITHUMAN_API_SECRET (or BITHUMAN_API_KEY) and BITHUMAN_AGENT_CODE, plus the existing LiveKit/STT/LLM credentials. Envsync preserves legacy keys/comments and updates in place. No key values are printed.
 
-Credentials: `MESHLITE_API_KEY` (alias `MESHLITE_SECRET_KEY`), `MESHLITE_PUBLISHABLE_KEY`, `MESHLITE_PUBLIC_ORIGIN`, `MESHLITE_AVATAR_ID` (alias `MESHLITE_AVATAR`). Fill the ignored local template and run `node scripts/sync-local-env.mjs`. Never paste keys into chat or commit them. Legacy benchmark keys/comments remain untouched.
+**Security:** the plugin's Cloud credential appears in participant attributes, so the worker mints a scoped runtime token bound to one agent/room/server. It never passes the master secret to the plugin. Runtime tokens and SID values must not enter docs/logs/commits. No raw upstream error bodies are displayed.
 
-Current external blocker: the real provider session call returned HTTP401 KEY_INVALID; iframe embed HTTP403. Config readiness and a LiveKit token HTTP200 are not live-avatar acceptance. Replace the secret/public keypair from the same workspace/environment; verify allowed localhost origin and avatar ownership. No successful MeshLite face/audio/duplex claim yet.
+**Current external gate:** runtime mint200, Cloud start403 PLAN_REQUIRED. Vendor requires Creator plan for API/SDK. `--check` proves config/pickling only. Actual avatar/audio/duplex remain NOT TESTED. No upgrade is performed automatically. See `docs/qa/bithuman-livekit.md`.
 
-Shared TTS limitations: research endpoint without API key/SLA; cold/long synthesis may be slow. Native-ID speech/English pronunciation needs user listening. See `docs/qa/edge-tts-research.md` and `docs/qa/meshlite-livekit.md`.
+The official current API host is pinned because the SDK's older default auth host returned522. `audio_output=False` avoids duplicate playback; worker cleanup removes its avatar participant before closing. User listening acceptance and provider billing termination are unverified while the plan gate remains.

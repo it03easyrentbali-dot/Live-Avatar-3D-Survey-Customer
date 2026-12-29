@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
-import { EasyRentMeshLiteLiveKitWidget } from "@/components/avatar/EasyRentMeshLiteLiveKitWidget";
+import { EasyRentBitHumanLiveKitWidget } from "@/components/avatar/EasyRentBitHumanLiveKitWidget";
 import type { LiveKitStatusResponse } from "@/lib/livekit/types";
 
 const fleet = [
@@ -136,14 +136,14 @@ export default function Home() {
           </div>
         </div>
         <div className="benchmark-status-bar" aria-label="Status evaluasi final LiveKit">
-          <span className="benchmark-count">{activeLiveKitCandidate?.order ?? "3/4"}</span>
+          <span className="benchmark-count">{activeLiveKitCandidate?.order ?? "4/4"}</span>
           <span>
             <strong>Evaluasi Final LiveKit</strong>
-            <small>Branch feat/livekit-3-meshlite</small>
+            <small>Branch feat/livekit-4-bithuman</small>
           </span>
           <span className="benchmark-divider" />
           <span>
-            <strong>{activeLiveKitCandidate?.name ?? "MeshLite (LiveKit)"}</strong>
+            <strong>{activeLiveKitCandidate?.name ?? "bitHuman Cloud (Kadek)"}</strong>
             <small>
               {livekitStatus
                 ? livekitStatus.activeStatus === "READY"
@@ -155,9 +155,9 @@ export default function Home() {
           <span className="benchmark-divider" />
           <span>
             <strong>Sandbox Lokal</strong>
-            <small>MeshLite · uji suara &amp; rekam video</small>
+            <small>Kadek · uji suara &amp; rekam video</small>
             <button className="benchmark-action-button" type="button" onClick={openAssistant}>
-              Buka MeshLite 3/4
+              Buka bitHuman 4/4
             </button>
           </span>
         </div>
@@ -215,7 +215,7 @@ export default function Home() {
       </button>
       {launchError ? <div className="launch-error" role="alert">{launchError}</div> : null}
       {livekitOpen ? (
-        <EasyRentMeshLiteLiveKitWidget
+        <EasyRentBitHumanLiveKitWidget
           initialAudioContext={gestureAudioCtx}
           onClose={closeAssistant}
         />

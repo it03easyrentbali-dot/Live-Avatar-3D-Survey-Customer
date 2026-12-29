@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { redactRuntimeLog } from "./redact-runtime-log.mjs";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,9 +9,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "..");
 
-const BRANCH_NAME = "feat/livekit-3-meshlite";
-const BRANCH_DEFAULT_PROVIDER = "meshlite";
-const CANDIDATE_LABEL = "3/4 — MeshLite (LiveKit On-device Avatar)";
+const BRANCH_NAME = "feat/livekit-4-bithuman";
+const BRANCH_DEFAULT_PROVIDER = "bithuman";
+const CANDIDATE_LABEL = "4/4 — bitHuman Cloud (Kadek / Expression 2)";
 const HOST = process.env.HOST?.trim() || "127.0.0.1";
 const PORT = process.env.PORT?.trim() || "3000";
 const AGENT_ONLY = process.argv.includes("--agent-only");
@@ -19,7 +20,7 @@ const PROVIDER_ENV_REQUIREMENTS = {
   spatialreal: ["SPATIALREAL_API_KEY", "SPATIALREAL_APP_ID", "SPATIALREAL_AVATAR_ID"],
   simli: ["SIMLI_API_KEY", "SIMLI_FACE_ID"],
   meshlite: ["MESHLITE_API_KEY", "MESHLITE_AVATAR_ID", "MESHLITE_PUBLISHABLE_KEY", "MESHLITE_PUBLIC_ORIGIN"],
-  bithuman: ["BITHUMAN_API_SECRET", "BITHUMAN_MODEL_PATH"],
+  bithuman: ["BITHUMAN_API_SECRET", "BITHUMAN_AGENT_CODE"],
 };
 
 function loadEffectiveEnv() {
@@ -92,6 +93,7 @@ function inspectStatus(envMap) {
 }
 
 function prefixStream(stream, label, colorCode) {
+  const secretValues = [...envMap].filter(([name]) => /KEY|SECRET|TOKEN|PASSWORD/.test(name)).map(([,value]) => value);
   if (!stream) return;
   let buffer = "";
   stream.on("data", (chunk) => {
@@ -100,12 +102,12 @@ function prefixStream(stream, label, colorCode) {
     buffer = lines.pop() ?? "";
     for (const line of lines) {
       if (line.trim().length === 0) continue;
-      process.stdout.write(`\x1b[${colorCode}m[${label}]\x1b[0m ${line}\n`);
+      process.stdout.write(`\x1b[${colorCode}m[${label}]\x1b[0m ${redactRuntimeLog(line, secretValues)}\n`);
     }
   });
   stream.on("end", () => {
     if (buffer.trim().length > 0) {
-      process.stdout.write(`\x1b[${colorCode}m[${label}]\x1b[0m ${buffer}\n`);
+      process.stdout.write(`\x1b[${colorCode}m[${label}]\x1b[0m ${redactRuntimeLog(buffer, secretValues)}\n`);
     }
   });
 }

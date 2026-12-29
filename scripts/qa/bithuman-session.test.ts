@@ -1,0 +1,11 @@
+import { afterEach, expect, test } from "bun:test";
+import { POST } from "../../src/app/api/livekit/token/route";
+import { isBitHumanAvatarPublisher } from "../../src/lib/livekit/bithuman-media";
+const names=["ACTIVE_LIVEKIT_PROVIDER","LIVEKIT_URL","LIVEKIT_API_KEY","LIVEKIT_API_SECRET","BITHUMAN_API_SECRET","BITHUMAN_AGENT_CODE","DEEPGRAM_API_KEY","LLM_BASE_URL","LLM_API_KEY","LLM_MODEL"];
+const previous=Object.fromEntries(names.map(k=>[k,process.env[k]]));
+afterEach(()=>{for(const k of names){if(previous[k]===undefined)delete process.env[k];else process.env[k]=previous[k];}});
+function config(){Object.assign(process.env,{ACTIVE_LIVEKIT_PROVIDER:"bithuman",LIVEKIT_URL:"wss://unit.invalid",LIVEKIT_API_KEY:"unit-api",LIVEKIT_API_SECRET:"unit-signing-private-secret-long-enough",BITHUMAN_API_SECRET:"unit-bithuman-master",BITHUMAN_AGENT_CODE:"unit-agent",DEEPGRAM_API_KEY:"unit-stt",LLM_BASE_URL:"https://unit.invalid",LLM_API_KEY:"unit-llm-private",LLM_MODEL:"gpt-6-luna"});}
+test("unified token route rejects cross-origin",async()=>{config();const r=await POST(new Request("http://localhost:3000/api/livekit/token",{method:"POST",headers:{origin:"https://elsewhere.invalid"}}));expect(r.status).toBe(403);});
+test("provider isolation rejects MeshLite on this branch",async()=>{config();process.env.ACTIVE_LIVEKIT_PROVIDER="meshlite";const r=await POST(new Request("http://localhost:3000/api/livekit/token",{method:"POST"}));expect(r.status).toBe(409);});
+test("guest authorization never contains master provider secret or provider token",async()=>{config();const r=await POST(new Request("http://localhost:3000/api/livekit/token",{method:"POST"}));const d=await r.json();expect(r.status).toBe(200);expect(d.provider).toBe("bithuman");expect(d.session.agentName).toBe("easyrent-bithuman");expect(JSON.stringify(d).includes("unit-bithuman-master")).toBe(false);expect(d.session).not.toHaveProperty("runtimeToken");});
+test("only the official Cloud publisher owns synchronized media",()=>{expect(isBitHumanAvatarPublisher("bithuman-avatar-agent")).toBe(true);expect(isBitHumanAvatarPublisher("guest-other-mic")).toBe(false);expect(isBitHumanAvatarPublisher("agent-worker-tts")).toBe(false);});

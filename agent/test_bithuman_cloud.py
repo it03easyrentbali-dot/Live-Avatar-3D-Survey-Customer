@@ -1,0 +1,74 @@
+"""Offline official-boundary checks: credentials never fall back to master."""
+import asyncio
+import os
+import unittest
+from unittest.mock import patch,AsyncMock
+from types import SimpleNamespace
+from bithuman_cloud import mint_runtime_token,start_cloud_avatar,CloudSessionError,AVATAR_IDENTITY
+from livekit.plugins import bithuman
+from livekit.agents import APIStatusError
+
+class Response:
+    status=200
+    async def json(self,**kw):return {'scoped_token':'short-lived-room-token'}
+    async def __aenter__(self):return self
+    async def __aexit__(self,*a):pass
+class HTTP:
+    def __init__(self,response):self.response=response;self.calls=[]
+    def post(self,url,**kw):self.calls.append((url,kw));return self.response
+    async def __aenter__(self):return self
+    async def __aexit__(self,*a):pass
+
+class CloudTests(unittest.IsolatedAsyncioTestCase):
+    async def test_mint_scope_room_and_response_contract(self):
+        http=HTTP(Response())
+        with patch('bithuman_cloud.aiohttp.ClientSession',return_value=http):
+            token=await mint_runtime_token(master_secret='master-only-server',agent_code='AGENT',room_name='one-room',livekit_url='wss://local.invalid')
+        self.assertEqual(token,'short-lived-room-token')
+        url,request=http.calls[0]
+        self.assertEqual(request['json'],{'scope':'livekit-cloud','agent_code':'AGENT','room_name':'one-room','livekit_url':'wss://local.invalid'})
+        self.assertFalse(request['allow_redirects'])
+        self.assertEqual(request['headers']['api-secret'],'master-only-server')
+
+    async def test_bad_mint_never_becomes_master_fallback(self):
+        response=Response();response.status=401;http=HTTP(response)
+        with patch('bithuman_cloud.aiohttp.ClientSession',return_value=http):
+            with self.assertRaisesRegex(CloudSessionError,'HTTP 401'):
+                await mint_runtime_token(master_secret='private-master',agent_code='A',room_name='R',livekit_url='wss://local.invalid')
+
+    async def test_official_plugin_cloud_receives_scoped_token_not_environment_master(self):
+        room=SimpleNamespace(name='one-room')
+        with patch.dict(os.environ,{'BITHUMAN_API_SECRET':'private-master','BITHUMAN_MODEL_PATH':''}), patch('bithuman_cloud.mint_runtime_token',AsyncMock(return_value='scoped-room-token')), patch.object(bithuman.AvatarSession,'start',AsyncMock()), patch.object(bithuman.AvatarSession,'wait_for_join',AsyncMock()):
+            avatar=await start_cloud_avatar(object(),room,master_secret='private-master',agent_code='A',livekit_url='wss://local.invalid')
+        self.assertEqual(avatar._mode,'cloud')
+        self.assertEqual(avatar._api_secret,'scoped-room-token')
+        self.assertEqual(avatar._model,'expression-2')
+        self.assertEqual(avatar.avatar_identity,AVATAR_IDENTITY)
+        with patch.object(avatar,'_send_request_with_retry',AsyncMock()) as send:
+            await avatar._send_json_request('wss://local.invalid','short-lived-lk-token','one-room')
+        request=send.await_args.kwargs
+        self.assertEqual(request['headers']['api-secret'],'scoped-room-token')
+        self.assertNotIn('private-master',str(request))
+        self.assertEqual(request['json_data']['model'],'expression-2')
+
+    async def test_plan_refusal_is_friendly_and_does_not_leak_response(self):
+        room=SimpleNamespace(name='one-room')
+        error=APIStatusError('refused',status_code=403,body='{"error":{"code":"PLAN_REQUIRED","private":"should-not-appear"}}')
+        with patch('bithuman_cloud.mint_runtime_token',AsyncMock(return_value='scoped-room-token')), patch.object(bithuman.AvatarSession,'start',AsyncMock(side_effect=error)), patch.object(bithuman.AvatarSession,'aclose',AsyncMock()) as close:
+            with self.assertRaises(CloudSessionError) as result:
+                await start_cloud_avatar(object(),room,master_secret='master',agent_code='A',livekit_url='wss://local.invalid')
+        self.assertIn('PLAN_REQUIRED',str(result.exception))
+        self.assertIn('Creator',str(result.exception))
+        self.assertNotIn('should-not-appear',str(result.exception))
+        close.assert_awaited_once()
+
+    async def test_mint_cancellation_propagates(self):
+        class Waiting(Response):
+            async def json(self,**kw):await asyncio.Event().wait()
+        with patch('bithuman_cloud.aiohttp.ClientSession',return_value=HTTP(Waiting())):
+            task=asyncio.create_task(mint_runtime_token(master_secret='master',agent_code='A',room_name='R',livekit_url='wss://local.invalid'))
+            await asyncio.sleep(0)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):await task
+
+if __name__=='__main__':unittest.main()

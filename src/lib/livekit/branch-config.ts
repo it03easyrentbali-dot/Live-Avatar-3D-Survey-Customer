@@ -1,17 +1,17 @@
 import type { LiveKitProviderId } from "@/lib/livekit/types";
 
 /**
- * Locked branch fallback provider for `feat/livekit-3-meshlite`.
- * Head of IT only needs to `git checkout feat/livekit-3-meshlite` and run `npm run dev`
+ * Locked branch fallback provider for `feat/livekit-4-bithuman`.
+ * Head of IT only needs to `git checkout feat/livekit-4-bithuman` and run `npm run dev`
  * without manually changing `ACTIVE_LIVEKIT_PROVIDER` in `.env.local`.
  */
-export const BRANCH_DEFAULT_LIVEKIT_PROVIDER: LiveKitProviderId = "meshlite";
+export const BRANCH_DEFAULT_LIVEKIT_PROVIDER: LiveKitProviderId = "bithuman";
 
 export const BRANCH_IMPLEMENTED_PROVIDERS: ReadonlySet<LiveKitProviderId> = new Set([
-  "meshlite",
+  "bithuman",
 ]);
 
-export const MESHLITE_AGENT_NAME = "easyrent-meshlite";
+export const BITHUMAN_AGENT_NAME = "easyrent-bithuman";
 
 export const UNIFORM_GREETING = "Hey selamat datang, apakah ada yang bisa dibantu?";
 

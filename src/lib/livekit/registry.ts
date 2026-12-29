@@ -62,7 +62,7 @@ export const LIVEKIT_PROVIDER_CATALOG: readonly LiveKitProviderMeta[] = [
     subtitle: "Expressive 3D avatar · LiveKit plugin",
     branchName: "feat/livekit-4-bithuman",
     docsUrl: "https://docs.livekit.io/agents/models/avatar/plugins/bithuman",
-    providerEnvVars: ["BITHUMAN_API_SECRET", "BITHUMAN_MODEL_PATH"],
+    providerEnvVars: ["BITHUMAN_API_SECRET", "BITHUMAN_AGENT_CODE"],
     aliases: { BITHUMAN_API_SECRET: ["BITHUMAN_API_KEY"] },
   },
 ];

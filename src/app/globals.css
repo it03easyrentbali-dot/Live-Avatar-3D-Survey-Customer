@@ -402,10 +402,10 @@ button:focus-visible, a:focus-visible { outline: 3px solid #d5805f; outline-offs
 @media (max-width: 760px) { .protoface-workspace { grid-template-columns: 1fr; } }
 @media (max-width: 570px) { .protoface-frame { max-height: 39svh; aspect-ratio: 4 / 3; } .protoface-setup-error { min-height: 300px; padding: 20px; } }
 
-.spatialreal-frame, .meshlite-lk-frame { background: #13231e; }
-.spatialreal-canvas-host, .meshlite-lk-media-host { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
-.spatialreal-canvas-host canvas, .spatialreal-canvas-host video, .meshlite-lk-media-host iframe { width: 100% !important; height: 100% !important; display: block; object-fit: contain; object-position: center top; }
-.meshlite-lk-media-host audio { display: none; }
+.spatialreal-frame, .bithuman-lk-frame { background: #13231e; }
+.spatialreal-canvas-host, .bithuman-lk-media-host { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+.spatialreal-canvas-host canvas, .spatialreal-canvas-host video, .bithuman-lk-media-host video { width: 100% !important; height: 100% !important; display: block; object-fit: contain; object-position: center top; }
+.bithuman-lk-media-host audio { display: none; }
 .spatialreal-greeting-box { margin-top: 10px; padding: 10px 12px; background: #eef4e9; border: 1px solid #d7e3d4; border-radius: 5px; }
 .spatialreal-greeting-box small { display: block; margin-bottom: 3px; color: #566e5e; font-size: 9px; font-weight: 700; letter-spacing: .85px; }
 .spatialreal-greeting-box p { margin: 0; color: #22352d; font-size: 12px; font-style: italic; line-height: 1.45; }
@@ -523,7 +523,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #d5805f; outline-offs
   .lk-workspace { flex: 0 0 auto; padding: 0; gap: 0; display: flex; flex-direction: column; overflow: hidden; }
   .lk-stage-column { flex: 0 0 auto; gap: 0; }
   .lk-video-stage { flex: 0 0 63dvh; height: 63dvh; min-height: 56dvh; max-height: 65dvh; border-radius: 0; }
-  .spatialreal-canvas-host canvas, .spatialreal-canvas-host video, .meshlite-lk-media-host iframe { object-fit: cover; object-position: center 20%; }
+  .spatialreal-canvas-host canvas, .spatialreal-canvas-host video, .bithuman-lk-media-host video { object-fit: cover; object-position: center 20%; }
   .lk-stage-telemetry { top: 10px; left: 10px; font-size: 10px; }
   .lk-inline-notice, .lk-inline-error { margin: 8px 12px 0; border-radius: 8px; }
 

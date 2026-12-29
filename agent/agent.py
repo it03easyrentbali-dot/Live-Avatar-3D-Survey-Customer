@@ -1,13 +1,13 @@
-"""Easy Rent Bali LiveKit Agent worker — Branch 3/4: MeshLite (LiveKit).
+"""Easy Rent Bali LiveKit Agent worker — Branch 4/4: bitHuman Cloud (LiveKit).
 
 Core unified pipeline (Seksi 2 master plan — identical to Branch 1/4 for apple-to-apple eval):
-- Transport : LiveKit Cloud WebRTC (explicit agent_name="easyrent-meshlite")
+- Transport : LiveKit Cloud WebRTC (explicit agent_name="easyrent-bithuman")
 - STT       : Deepgram `nova-3` (`language="multi"`, `endpointing_ms=300`)
 - LLM       : Shared LLM (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` = `gpt-6-luna`)
 - TTS       : Edge online TTS `id-ID-ArdiNeural` (shared PCM 16kHz)
-- Avatar    : MeshLite (`livekit-plugins-meshlite`, `meshlite.AvatarSession`)
+- Avatar    : bitHuman Cloud (`livekit-plugins-bithuman`, Expression2, scoped token)
 
-Default provider is locked to `meshlite` on branch `feat/livekit-3-meshlite`
+Default provider is locked to `bithuman` on branch `feat/livekit-4-bithuman`
 so Head of IT only needs to switch branch and run `npm run dev`.
 """
 
@@ -25,15 +25,16 @@ from typing import Any
 
 from dotenv import load_dotenv
 from livekit.agents import Agent, AgentSession, AutoSubscribe, JobContext, JobProcess, WorkerOptions, cli, room_io
-from livekit.plugins import deepgram, openai, silero, meshlite
+from livekit.plugins import deepgram, openai, silero
 
 from knowledge import UNIFORM_GREETING, build_easyrent_instructions
 from voice_turn_policy import avatar_turn_handling
 from edge_tts_adapter import shared_edge_tts, EDGE_VOICE
+from bithuman_cloud import start_cloud_avatar, remove_cloud_avatar, CloudSessionError
 
-# Locked default fallback & explicit agent dispatch name for branch `feat/livekit-3-meshlite`
-BRANCH_DEFAULT_LIVEKIT_PROVIDER = "meshlite"
-AGENT_NAME = "easyrent-meshlite"
+# Locked default fallback & explicit agent dispatch name for branch `feat/livekit-4-bithuman`
+BRANCH_DEFAULT_LIVEKIT_PROVIDER = "bithuman"
+AGENT_NAME = "easyrent-bithuman"
 VALID_PROVIDERS = {"spatialreal", "simli", "meshlite", "bithuman"}
 
 AGENT_DIR = Path(__file__).resolve().parent
@@ -80,12 +81,10 @@ def _normalize_openai_base_url(url: str) -> str:
     return f"{cleaned}/v1"
 
 
-def _resolve_meshlite_credentials() -> dict[str, str]:
+def _resolve_bithuman_credentials() -> dict[str, str]:
     return {
-        "api_key": os.getenv("MESHLITE_API_KEY", "").strip() or os.getenv("MESHLITE_SECRET_KEY", "").strip(),
-        "publishable_key": os.getenv("MESHLITE_PUBLISHABLE_KEY", "").strip(),
-        "origin": os.getenv("MESHLITE_PUBLIC_ORIGIN", "").strip(),
-        "avatar_id": os.getenv("MESHLITE_AVATAR_ID", "").strip() or os.getenv("MESHLITE_AVATAR", "").strip(),
+        "master_secret": os.getenv("BITHUMAN_API_SECRET", "").strip() or os.getenv("BITHUMAN_API_KEY", "").strip(),
+        "agent_code": os.getenv("BITHUMAN_AGENT_CODE", "").strip(),
     }
 
 
@@ -93,9 +92,8 @@ def inspect_readiness() -> dict[str, Any]:
     provider = resolve_active_provider()
     missing_core = [k for k in ("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET") if not _is_configured(k)]
 
-    credentials = _resolve_meshlite_credentials()
-    names = {"api_key": "MESHLITE_API_KEY", "publishable_key": "MESHLITE_PUBLISHABLE_KEY",
-             "origin": "MESHLITE_PUBLIC_ORIGIN", "avatar_id": "MESHLITE_AVATAR_ID"}
+    credentials = _resolve_bithuman_credentials()
+    names = {"master_secret": "BITHUMAN_API_SECRET", "agent_code": "BITHUMAN_AGENT_CODE"}
     missing_provider = [names[k] for k,v in credentials.items() if not v]
 
     has_openai = _is_configured("OPENAI_API_KEY")
@@ -199,15 +197,15 @@ def prewarm(proc: JobProcess) -> None:
 
 async def entrypoint(ctx: JobContext) -> None:
     provider = resolve_active_provider()
-    if provider != "meshlite":
+    if provider != "bithuman":
         raise RuntimeError(
-            f"Branch feat/livekit-3-meshlite only runs MeshLite (active={provider}). "
+            f"Branch feat/livekit-4-bithuman only runs bitHuman Cloud (active={provider}). "
             "Switch to the target candidate branch."
         )
 
-    credentials = _resolve_meshlite_credentials()
+    credentials = _resolve_bithuman_credentials()
     if not all(credentials.values()):
-        raise RuntimeError("PROVIDER_UNCONFIGURED: MeshLite keys, origin and avatar are required.")
+        raise RuntimeError("PROVIDER_UNCONFIGURED: BITHUMAN_API_SECRET and BITHUMAN_AGENT_CODE are required.")
 
     await ctx.connect(auto_subscribe=AutoSubscribe.AUDIO_ONLY)
     stt, llm, tts = _build_voice_components()
@@ -223,7 +221,7 @@ async def entrypoint(ctx: JobContext) -> None:
         llm=llm,
         tts=tts,
         # Endpointing VAD alone does not select VAD interruption detection in dev.
-        # MeshLite's DataStreamAudioOutput cannot pause/resume a false interruption.
+        # bitHuman's DataStreamAudioOutput cannot pause/resume a false interruption.
         turn_handling=avatar_turn_handling(),
         aec_warmup_duration=3.0,
     )
@@ -238,18 +236,27 @@ async def entrypoint(ctx: JobContext) -> None:
         except Exception:
             pass
 
-    # Official plugin0.4.0 creates the provider session in the agent and hands
-    # the single-use token only to this visitor through meshlite.session_token.
-    avatar = meshlite.AvatarSession(**credentials, sample_rate=16000, language="id")
-    await avatar.start(session, room=ctx.room)
+    async def cleanup_avatar() -> None:
+        await remove_cloud_avatar(room_name=ctx.room.name,
+            livekit_url=os.environ["LIVEKIT_URL"], api_key=os.environ["LIVEKIT_API_KEY"],
+            api_secret=os.environ["LIVEKIT_API_SECRET"])
+
+    ctx.add_shutdown_callback(cleanup_avatar)
+    try:
+        avatar = await start_cloud_avatar(session, ctx.room, **credentials,
+                                          livekit_url=os.environ["LIVEKIT_URL"])
+    except CloudSessionError as exc:
+        await ctx.room.local_participant.send_text(str(exc), topic="easyrent.status")
+        await cleanup_avatar()
+        raise
     ctx.add_shutdown_callback(avatar.aclose)
 
     await session.start(
         agent=EasyRentAssistant(),
         room=ctx.room,
-        room_options=room_io.RoomOptions(text_input=True),
+        room_options=room_io.RoomOptions(text_input=True, audio_output=False),
     )
-    # Brief settle so client browser attaches MeshLite video & audio tracks before greeting starts
+    # Brief settle so client browser attaches bitHuman video & audio tracks before greeting starts
     await asyncio.sleep(0.4)
     # Uniform apple-to-apple opening greeting across all 4 candidates
     await session.say(UNIFORM_GREETING, allow_interruptions=True, add_to_chat_ctx=True)

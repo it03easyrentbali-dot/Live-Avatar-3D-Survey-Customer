@@ -1,6 +1,6 @@
 import { BRANCH_IMPLEMENTED_PROVIDERS } from "@/lib/livekit/branch-config";
 import { getActiveLiveKitProvider, getProviderSummary } from "@/lib/livekit/registry";
-import { createMeshLiteLiveKitSession } from "@/lib/livekit/meshlite";
+import { createBitHumanLiveKitSession } from "@/lib/livekit/bithuman";
 
 export const dynamic = "force-dynamic";
 
@@ -28,8 +28,8 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  if (provider === "meshlite") {
-    return createMeshLiteLiveKitSession();
+  if (provider === "bithuman") {
+    return createBitHumanLiveKitSession();
   }
 
   return Response.json(

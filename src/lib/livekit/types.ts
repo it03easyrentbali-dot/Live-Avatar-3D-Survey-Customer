@@ -49,8 +49,8 @@ export type SpatialRealSessionPayload = {
   };
 };
 
-export type MeshLiteLiveKitSessionPayload = {
-  provider: "meshlite";
+export type BitHumanLiveKitSessionPayload = {
+  provider: "bithuman";
   session: {
     url: string;
     roomName: string;
@@ -58,8 +58,5 @@ export type MeshLiteLiveKitSessionPayload = {
     participantIdentity: string;
     agentName: string;
     greeting: string;
-    avatarId: string;
-    publishableKey: string;
-    publicOrigin: string;
   };
 };

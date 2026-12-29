@@ -3,7 +3,13 @@
 import {
   Room,
   RoomEvent,
+  Track,
+  VideoQuality,
   type Participant,
+  type RemoteAudioTrack,
+  type RemoteTrack,
+  type RemoteTrackPublication,
+  type RemoteVideoTrack,
   type TranscriptionSegment,
 } from "livekit-client";
 import {
@@ -30,8 +36,8 @@ import {
   MANDATORY_TEST_QUESTIONS,
   UNIFORM_GREETING,
 } from "@/lib/livekit/branch-config";
-import type { MeshLiteLiveKitSessionPayload } from "@/lib/livekit/types";
-import { loadMeshLite, sessionTokenFromAgent, type MeshLiteAvatar, type MeshLiteLink } from "@/lib/livekit/meshlite-client";
+import type { BitHumanLiveKitSessionPayload } from "@/lib/livekit/types";
+import { isBitHumanAvatarPublisher } from "@/lib/livekit/bithuman-media";
 
 type ConnectionPhase =
   | "loading"
@@ -80,7 +86,7 @@ function describeError(reason: unknown): string {
   if (reason instanceof DOMException && reason.name === "NotFoundError") {
     return "Mikrofon tidak ditemukan. Sambungkan atau aktifkan mikrofon lalu coba lagi.";
   }
-  return reason instanceof Error ? reason.message : "Sesi MeshLite LiveKit belum dapat dimulai.";
+  return reason instanceof Error ? reason.message : "Sesi bitHuman LiveKit belum dapat dimulai.";
 }
 
 function createUnlockedAudioContext(existing?: AudioContext | null): AudioContext | undefined {
@@ -106,24 +112,24 @@ function createUnlockedAudioContext(existing?: AudioContext | null): AudioContex
   }
 }
 
-export function EasyRentMeshLiteLiveKitWidget({
+export function EasyRentBitHumanLiveKitWidget({
   onClose,
   initialAudioContext,
 }: {
   onClose: () => void;
   initialAudioContext?: AudioContext | null;
 }) {
-  const mediaHostRef = useRef<HTMLDivElement>(null);
-  const avatarRef = useRef<MeshLiteAvatar | null>(null);
-  const linkRef = useRef<MeshLiteLink | null>(null);
-  const mediaAbortRef = useRef<AbortController | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
   const roomRef = useRef<Room | null>(null);
-  const playbackActiveRef = useRef(false);
+  const connectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const attachedVideoRef = useRef<RemoteVideoTrack | null>(null);
+  const attachedAudioRef = useRef<RemoteAudioTrack | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(initialAudioContext ?? null);
   const ownsAudioCtxRef = useRef<boolean>(!initialAudioContext);
   const meterCleanupRef = useRef<(() => void) | null>(null);
-  const sessionInfoRef = useRef<MeshLiteLiveKitSessionPayload["session"] | null>(null);
+  const sessionInfoRef = useRef<BitHumanLiveKitSessionPayload["session"] | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const mobileTranscriptEndRef = useRef<HTMLDivElement>(null);
   const generationRef = useRef(0);
@@ -153,17 +159,26 @@ export function EasyRentMeshLiteLiveKitWidget({
   }, []);
 
   const detachRemoteTracks = useCallback(() => {
-    mediaAbortRef.current?.abort();
-    mediaAbortRef.current = null;
-    linkRef.current?.detach("user_end");
-    linkRef.current = null;
-    avatarRef.current?.unmount();
-    avatarRef.current = null;
-    playbackActiveRef.current = false;
+    if (attachedVideoRef.current && videoRef.current) {
+      attachedVideoRef.current.detach(videoRef.current);
+    }
+    attachedVideoRef.current = null;
+    if (attachedAudioRef.current && audioRef.current) {
+      attachedAudioRef.current.detach(audioRef.current);
+    }
+    attachedAudioRef.current = null;
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    if (audioRef.current) {
+      audioRef.current.srcObject = null;
+    }
     setHasRemoteVideo(false);
   }, []);
 
   const releaseRoom = useCallback(() => {
+    if (connectTimerRef.current) clearTimeout(connectTimerRef.current);
+    connectTimerRef.current = null;
     generationRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
@@ -175,6 +190,7 @@ export function EasyRentMeshLiteLiveKitWidget({
     if (activeRoom) {
       try {
         activeRoom.unregisterTextStreamHandler("lk.transcription");
+        activeRoom.unregisterTextStreamHandler("easyrent.status");
       } catch {
         // Ignore if not registered
       }
@@ -308,7 +324,7 @@ export function EasyRentMeshLiteLiveKitWidget({
             message:
               typeof obj.error === "string"
                 ? obj.error
-                : "Kredensial MeshLite / LiveKit belum lengkap.",
+                : "Kredensial bitHuman / LiveKit belum lengkap.",
             missingCoreEnvVars: Array.isArray(obj.missingCoreEnvVars)
               ? obj.missingCoreEnvVars.map(String)
               : [],
@@ -332,9 +348,9 @@ export function EasyRentMeshLiteLiveKitWidget({
         throw new Error(message);
       }
 
-      const data = payload as MeshLiteLiveKitSessionPayload;
-      if (data?.provider !== "meshlite" || !data.session?.roomToken || !data.session?.url) {
-        throw new Error("Payload sesi MeshLite LiveKit tidak lengkap.");
+      const data = payload as BitHumanLiveKitSessionPayload;
+      if (data?.provider !== "bithuman" || !data.session?.roomToken || !data.session?.url) {
+        throw new Error("Payload sesi bitHuman LiveKit tidak lengkap.");
       }
 
       sessionInfoRef.current = data.session;
@@ -386,7 +402,11 @@ export function EasyRentMeshLiteLiveKitWidget({
     if (roomRef.current) {
       await roomRef.current.startAudio().catch(() => undefined);
     }
-    await linkRef.current?.resumeAudio().catch(() => undefined);
+    if (audioRef.current) {
+      audioRef.current.muted = false;
+      audioRef.current.volume = 1;
+      await audioRef.current.play().catch(() => undefined);
+    }
     setAudioBlocked(false);
   };
 
@@ -419,14 +439,75 @@ export function EasyRentMeshLiteLiveKitWidget({
     const syncAgentState = (participant: Participant) => {
       if (participant.identity === room.localParticipant.identity) return;
       const agentState = participant.attributes?.["lk.agent.state"];
-      if (agentState === "listening" && !playbackActiveRef.current) setActivity("listening");
+      if (agentState === "listening") setActivity("listening");
       else if (agentState === "thinking") setActivity("thinking");
       else if (agentState === "speaking") setActivity("speaking");
     };
 
+    room.on(
+      RoomEvent.TrackSubscribed,
+      (track: RemoteTrack, publication: RemoteTrackPublication, participant: Participant) => {
+        if (generation !== generationRef.current) return;
+        // Only the official avatar owns the synchronized audio/video pair.
+        // Another remote publisher must never replace its audio element mid-speech.
+        if (!isBitHumanAvatarPublisher(participant.identity)) return;
+        if (track.kind === Track.Kind.Video && videoRef.current) {
+          publication.setVideoQuality(VideoQuality.HIGH);
+          const videoTrack = track as RemoteVideoTrack;
+          if (attachedVideoRef.current) {
+            attachedVideoRef.current.detach(videoRef.current);
+          }
+          videoTrack.attach(videoRef.current);
+          attachedVideoRef.current = videoTrack;
+          if (connectTimerRef.current) clearTimeout(connectTimerRef.current);
+          connectTimerRef.current = null;
+          setHasRemoteVideo(true);
+          setPhase("live");
+          setVideoMs((prev) => prev ?? Math.round(performance.now() - startedAt));
+        } else if (track.kind === Track.Kind.Audio && audioRef.current) {
+          const audioTrack = track as RemoteAudioTrack;
+          if (attachedAudioRef.current) {
+            attachedAudioRef.current.detach(audioRef.current);
+          }
+          audioTrack.attach(audioRef.current);
+          attachedAudioRef.current = audioTrack;
+          audioRef.current.muted = false;
+          audioRef.current.volume = 1;
+          void audioRef.current.play().catch(() => {
+            if (generation === generationRef.current) setAudioBlocked(true);
+          });
+        }
+      },
+    );
+
+    room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => {
+      if (track.kind === Track.Kind.Video && attachedVideoRef.current === track) {
+        if (videoRef.current) track.detach(videoRef.current);
+        attachedVideoRef.current = null;
+        setHasRemoteVideo(false);
+      } else if (track.kind === Track.Kind.Audio && attachedAudioRef.current === track) {
+        if (audioRef.current) track.detach(audioRef.current);
+        attachedAudioRef.current = null;
+      }
+    });
+
     room.on(RoomEvent.ParticipantAttributesChanged, (_changed, participant) => {
       if (generation !== generationRef.current) return;
       syncAgentState(participant);
+    });
+
+    room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+      if (generation !== generationRef.current) return;
+      const localId = room.localParticipant.identity;
+      const remoteSpeaking = speakers.some((s) => s.identity !== localId);
+      const localSpeaking = speakers.some((s) => s.identity === localId);
+      if (remoteSpeaking) {
+        setActivity("speaking");
+      } else if (localSpeaking) {
+        setActivity("listening");
+      } else {
+        setActivity((current) => (current === "speaking" ? "listening" : current));
+      }
     });
 
     room.on(
@@ -443,7 +524,7 @@ export function EasyRentMeshLiteLiveKitWidget({
           if (isUser) {
             setActivity(last?.final ? "thinking" : "listening");
           } else {
-            setActivity(last?.final && !playbackActiveRef.current ? "listening" : "speaking");
+            setActivity(last?.final ? "listening" : "speaking");
           }
         }
       },
@@ -475,51 +556,29 @@ export function EasyRentMeshLiteLiveKitWidget({
         if (role === "user" && isFinal) {
           setActivity("thinking");
         } else if (role === "assistant") {
-          setActivity(isFinal && !playbackActiveRef.current ? "listening" : "speaking");
+          setActivity(isFinal ? "listening" : "speaking");
         }
       });
     } catch {
       // Ignore if stream handler already attached
     }
 
+    room.registerTextStreamHandler("easyrent.status", async (reader, participantInfo) => {
+      const participant = room.remoteParticipants.get(participantInfo.identity);
+      if (!participant?.isAgent) return;
+      const message = await reader.readAll();
+      if (generation !== generationRef.current) return;
+      releaseRoom();
+      setPhase("error"); setActivity("idle");
+      setError(message.startsWith("bitHuman ") ? message.slice(0, 220) : "Avatar bitHuman belum dapat dimulai.");
+    });
+    connectTimerRef.current = setTimeout(() => {
+      if (generation !== generationRef.current) return;
+      releaseRoom(); setPhase("error"); setActivity("idle");
+      setError("Video bitHuman belum siap setelah 75 detik. Periksa kuota Cloud dan koneksi, lalu coba kembali.");
+    }, 75000);
+
     try {
-      if (info.publicOrigin.replace(/\/$/, "") !== window.location.origin) {
-        throw new Error("Origin browser berbeda dari MESHLITE_PUBLIC_ORIGIN. Buka URL localhost yang dikonfigurasi.");
-      }
-      const sdk = await loadMeshLite();
-      if (generation !== generationRef.current || !mediaHostRef.current) return;
-      const mediaAbort = new AbortController();
-      mediaAbortRef.current = mediaAbort;
-      const avatar = sdk.mount({
-        container: mediaHostRef.current, avatar: info.avatarId,
-        publishableKey: info.publishableKey,
-        sessionToken: () => sessionTokenFromAgent(room, mediaAbort.signal),
-        audio: "livekit", locale: "en", captions: "off", controls: "external",
-        languageControl: "external", appearance: "seamless", background: "opaque",
-        newSession: true,
-      });
-      avatarRef.current = avatar;
-      const link = avatar.attachLiveKit(room, { fallback: false });
-      linkRef.current = link;
-      const current = () => generation === generationRef.current;
-      link.on("ready", () => {
-        if (!current()) return;
-        setHasRemoteVideo(true);
-        setPhase("live");
-        setVideoMs((prev) => prev ?? Math.round(performance.now() - startedAt));
-      });
-      link.on("started", () => { if (current()) { playbackActiveRef.current = true; setActivity("speaking"); } });
-      link.on("finished", () => { if (current()) { playbackActiveRef.current = false; setActivity("listening"); } });
-      link.on("audio-blocked", () => { if (current()) setAudioBlocked(true); });
-      link.on("failed", () => {
-        if (!current()) return;
-        releaseRoom(); setPhase("error"); setActivity("idle");
-        setError("MeshLite belum berhasil menampilkan avatar. Periksa izin embed, origin dan kuota pada Console.");
-      });
-      avatar.on("error", () => {
-        if (!current()) return;
-        setNotice("SDK MeshLite melaporkan kendala. Periksa jaringan, origin dan paket embed.");
-      });
       await room.connect(info.url, info.roomToken);
       if (generation !== generationRef.current) {
         void room.disconnect().catch(() => undefined);
@@ -653,10 +712,10 @@ export function EasyRentMeshLiteLiveKitWidget({
       }}
     >
       <section
-        className="avatar-panel lk-panel meshlite-livekit-panel"
+        className="avatar-panel lk-panel bithuman-livekit-panel"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="meshlite-livekit-title"
+        aria-labelledby="bithuman-livekit-title"
       >
         {/* Unified Status Header (Desktop + Mobile — Locked Design from Branch 1/4) */}
         <header className="lk-header">
@@ -665,9 +724,9 @@ export function EasyRentMeshLiteLiveKitWidget({
               <Sparkles size={17} aria-hidden="true" />
             </span>
             <div className="lk-header-copy">
-              <p className="eyebrow">LiveKit 3/4 · feat/livekit-3-meshlite</p>
-              <h2 id="meshlite-livekit-title">
-                MeshLite<span className="lk-title-suffix"> · Easy Rent LiveKit</span>
+              <p className="eyebrow">LiveKit 4/4 · feat/livekit-4-bithuman</p>
+              <h2 id="bithuman-livekit-title">
+                Kadek<span className="lk-title-suffix"> · bitHuman LiveKit</span>
               </h2>
             </div>
           </div>
@@ -689,7 +748,7 @@ export function EasyRentMeshLiteLiveKitWidget({
               className="icon-button lk-close-button"
               type="button"
               onClick={closeWidget}
-              aria-label="Akhiri sesi MeshLite dan tutup"
+              aria-label="Akhiri sesi bitHuman dan tutup"
             >
               <X size={19} aria-hidden="true" />
             </button>
@@ -702,7 +761,7 @@ export function EasyRentMeshLiteLiveKitWidget({
               <AlertTriangle size={18} aria-hidden="true" />
               <span>PROVIDER_UNCONFIGURED</span>
             </div>
-            <h3>Kredensial MeshLite &amp; LiveKit Belum Lengkap</h3>
+            <h3>Kredensial bitHuman &amp; LiveKit Belum Lengkap</h3>
             <p>{unconfigured.message}</p>
 
             <div className="livekit-missing-grid">
@@ -721,7 +780,7 @@ export function EasyRentMeshLiteLiveKitWidget({
 
               {unconfigured.missingProviderEnvVars.length > 0 ? (
                 <div className="livekit-missing-box">
-                  <h4>2. MeshLite Studio (Wajib)</h4>
+                  <h4>2. bitHuman Cloud (Wajib)</h4>
                   <ul>
                     {unconfigured.missingProviderEnvVars.map((item) => (
                       <li key={item}>
@@ -776,8 +835,17 @@ export function EasyRentMeshLiteLiveKitWidget({
             <div className="lk-workspace">
               {/* Primary Visual Stage: Dominant Left on Desktop, 63% Top Portrait on Mobile */}
               <div className="lk-stage-column">
-                <div className="lk-video-stage meshlite-lk-frame">
-                  <div className="meshlite-lk-media-host" ref={mediaHostRef} />
+                <div className="lk-video-stage bithuman-lk-frame">
+                  <div className="bithuman-lk-media-host">
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      aria-label="Stream video Kadek bitHuman Cloud"
+                    />
+                    <audio ref={audioRef} autoPlay playsInline />
+                  </div>
 
                   {!hasRemoteVideo ? (
                     <div className="avatar-video-placeholder">
@@ -790,12 +858,12 @@ export function EasyRentMeshLiteLiveKitWidget({
                       </span>
                       <p>
                         {phase === "error"
-                          ? "Sesi MeshLite belum aktif"
+                          ? "Sesi bitHuman belum aktif"
                           : isLive
-                            ? "Menunggu video avatar MeshLite…"
+                            ? "Menunggu video avatar bitHuman…"
                             : phase === "connecting"
-                              ? "Menghubungkan ke MeshLite LiveKit"
-                              : "MeshLite LiveKit Siap Terhubung"}
+                              ? "Menghubungkan ke bitHuman LiveKit"
+                              : "bitHuman LiveKit Siap Terhubung"}
                       </p>
                       <span>
                         {phase === "ready"
@@ -826,14 +894,14 @@ export function EasyRentMeshLiteLiveKitWidget({
                         ? latestMessage.text
                         : isLive
                           ? `“${UNIFORM_GREETING}” — mulai bicara lewat mikrofon…`
-                          : "Ketuk Mulai di bawah untuk mengaktifkan mikrofon & suara avatar MeshLite."}
+                          : "Ketuk Mulai di bawah untuk mengaktifkan mikrofon & suara avatar bitHuman."}
                     </span>
                   </button>
 
                   {joinMs !== null || videoMs !== null ? (
                     <div className="lk-stage-telemetry" role="status">
                       {joinMs !== null ? <span>Join {joinMs}ms</span> : null}
-                      {videoMs !== null ? <span>Avatar {videoMs}ms</span> : null}
+                      {videoMs !== null ? <span>Video {videoMs}ms</span> : null}
                     </div>
                   ) : null}
                 </div>
@@ -893,11 +961,11 @@ export function EasyRentMeshLiteLiveKitWidget({
                       <span>
                         <AudioLines size={20} aria-hidden="true" />
                       </span>
-                      <p>Percakapan MeshLite LiveKit muncul di sini</p>
+                      <p>Percakapan bitHuman LiveKit muncul di sini</p>
                       <small>
                         {isLive
-                          ? "Agent MeshLite bergabung & menyapa otomatis. Bicara dalam Bahasa Indonesia, Inggris, atau bahasa lain."
-                          : "Klik Mulai di bar kontrol bawah untuk mengaktifkan video MeshLite, audio & mikrofon."}
+                          ? "Agent bitHuman bergabung & menyapa otomatis. Bicara dalam Bahasa Indonesia, Inggris, atau bahasa lain."
+                          : "Klik Mulai di bar kontrol bawah untuk mengaktifkan video bitHuman, audio & mikrofon."}
                       </small>
                     </div>
                   ) : (
@@ -1087,7 +1155,7 @@ export function EasyRentMeshLiteLiveKitWidget({
                   <div className="lk-drawer-handle" aria-hidden="true" />
                   <div className="lk-drawer-header">
                     <div>
-                      <p className="eyebrow">Easy Rent Bali · MeshLite Multilingual</p>
+                      <p className="eyebrow">Easy Rent Bali · bitHuman Multilingual</p>
                       <h3>Riwayat Live Transcript</h3>
                     </div>
                     <button
@@ -1179,7 +1247,7 @@ export function EasyRentMeshLiteLiveKitWidget({
         )}
 
         <footer className="avatar-panel-footer lk-desktop-footer">
-          MeshLite LiveKit Plugin (3/4) <span>·</span> Deepgram <code>nova-3 (multi)</code> +{" "}
+          bitHuman Cloud Plugin (4/4) <span>·</span> Deepgram <code>nova-3 (multi)</code> +{" "}
           <code>gpt-6-luna</code> + Edge TTS <code>id-ID-ArdiNeural</code> <span>·</span> Dual
           Design Desktop &amp; Mobile
         </footer>

@@ -56,7 +56,7 @@ Setiap branch dibuat bersih dari `origin/main` (non-destruktif terhadap kode ben
 | **1/4** | `feat/livekit-1-spatialreal` | **SpatialReal** | Cek `SPATIALREAL_*` | `https://spatialreal.ai` |
 | **2/4** | `feat/livekit-2-simli` | **Simli** | Siap (`SIMLI_*`) | `https://simli.com` |
 | **3/4** | `feat/livekit-3-meshlite` | **MeshLite** | Konfigurasi terisi; live BLOCKED HTTP401 `KEY_INVALID` | `https://meshlite.io` |
-| **4/4** | `feat/livekit-4-bithuman` | **bitHuman** | Siap (`BITHUMAN_*`) | `https://bithuman.ai` |
+| **4/4** | `feat/livekit-4-bithuman` | **bitHuman** | Cloudcredentialsconfigured; mint200/render403 PLAN_REQUIRED | `https://bithuman.ai` |
 
 ---
 
@@ -185,3 +185,6 @@ Lakukan verifikasi data harga terbaru dari halaman pricing resmi tiap penyedia A
 
 ### 8.6 Rekomendasi Action Plan Go-Live
 * Langkah teknis lanjutan setelah Head of IT memilih 1 pemenang (upgrade paket API, custom avatar/branding Easy Rent Bali, deploy LiveKit Agent ke server/cloud, dan integrasi ke aplikasi internal/web).
+## Disposisi Kandidat3/4 dan4/4 — 29Desember2026
+
+User mengizinkan MeshLite dicatat BLOCKED autentikasi (401KEY_INVALID meski secret diganti) dan lanjutbitHuman. bitHumanpluginresmi Cloud tersedia tanpa.imx; mintscopedtoken200, tetapicloudrender403PLAN_REQUIRED mensyaratkanCreatorAPI/SDK. Tidakupgradeberbayar. PipelineArdi/Deepgram/LunadanDualDesign tetap. Kedua kandidat memiliki implementasi/checkslokal tetapi belumlulusliveface/voice; tabel/peringkatfinal harusmembedakanBLOCKED/NOTTESTEDdarikegagalanquality. Janganmengklaim4/4voiceacceptanceselesaiataupemenangterbuktitanpabukti. Pricing/POdanrecaptureLIVEkandidatyangmemungkinkanperludireviewsebelumFase8.

@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-12-29T12:59:37+08:00",
+  "workspace": "/home/it03/.paseo/worktrees/1plp8mkn/jazzy-kolibri",
+  "code_source": "c2f9c11e700c711d0d07913331904770ca4bf2c5",
+  "branch": "feat/livekit-4-bithuman",
+  "publication_target": "origin/feat/livekit-4-bithuman",
+  "branch_sources": {
+    "feat/livekit-1-spatialreal": "32e14816128bdebeb500c6a9f277b01815f9f34a",
+    "feat/livekit-2-simli": "45943152ea339d0c042a30982311e7379f5fa1eb",
+    "feat/livekit-3-meshlite": "5fb2af1275105335ee79bcb556507d3ffcaf6e73",
+    "feat/livekit-4-bithuman": "c2f9c11e700c711d0d07913331904770ca4bf2c5"
+  },
+  "preview": null,
+  "preview_reason": "localhost sandbox; no hosted deployment",
+  "purpose": "Evidence inventory for Antigravity final report, not full voice acceptance",
+  "same_folder_sync": "Shared file bytes only; chats are separate. Ignored/untracked assets do not sync through Git.",
+  "journal": {
+    "path": "artifacts/jurnal_progres_evaluasi.md",
+    "local_only": true,
+    "mutable": true,
+    "read_full_before_writing": true
+  },
+  "fixed_candidates": [
+    "spatialreal",
+    "simli",
+    "meshlite",
+    "bithuman"
+  ],
+  "blocked": [
+    "meshlite",
+    "bithuman"
+  ],
+  "tts_caveat": "SpatialReal evidence uses Eric; final Simli/MeshLite/bitHuman sharedArdi. Do not claim fully uniform four-provider acceptance.",
+  "files": [
+    {
+      "path": "rencana_evaluasi_final_4_live_avatar_livekit.md",
+      "role": "master_plan",
+      "bytes": 18734,
+      "sha256": "2d8820f40bfd9cf8373f502602d8a8679310c6f7ab53d0eaffb999e5f31f5ac0"
+    },
+    {
+      "path": "rencana_benchmark_4_ai_live_avatar.md",
+      "role": "historical_plan",
+      "bytes": 17694,
+      "sha256": "1f90c0eb1dec8558706d221bf8310d3411b46ec71cef5e354f312454b71ecdf6"
+    },
+    {
+      "path": "docs/qa/bithuman-livekit.md",
+      "role": "current_provider_qa",
+      "bytes": 9112,
+      "sha256": "a35796ead46dc8ecb866b568c43dfc954d9ec375167d5aec019130b79d7e31c4"
+    },
+    {
+      "path": "artifacts/reports/ai-live-avatar-matrix-head-it.html",
+      "role": "legacy_html_not_final_candidates",
+      "bytes": 33324,
+      "sha256": "7243f226677b9fce669cacbbb81aca16b5d526bbe408dcd87a7e7fec4ec55cac"
+    },
+    {
+      "path": "artifacts/reports/easy-rent-ai-live-avatar-matrix-head-it.pdf",
+      "role": "legacy_pdf_not_final_candidates",
+      "bytes": 4137590,
+      "sha256": "d6c588aa2a1e2b11f469031e3b33f7e6cf1e5d3ea0d4bc7c6ef075bc5e03bfed"
+    },
+    {
+      "path": "pdf_documentation/finalwithgambar/real_final/easy-rent-ai-live-avatar-matrix-head-it.pdf",
+      "role": "legacy_pdf_not_final_candidates",
+      "bytes": 4137590,
+      "sha256": "d6c588aa2a1e2b11f469031e3b33f7e6cf1e5d3ea0d4bc7c6ef075bc5e03bfed"
+    },
+    {
+      "path": "artifacts/screenshots/spatialreal-desktop.png",
+      "role": "historical_screenshot_verify_caption",
+      "bytes": 721214,
+      "sha256": "b008cb49334c9185d8bc70a91e07fa9387323c2a3cdf058a3c4f5f2158b4c7ae",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "path": "artifacts/screenshots/spatialreal-mobile.png",
+      "role": "historical_screenshot_verify_caption",
+      "bytes": 281721,
+      "sha256": "1437527770a26d57715183b93dd83b6b6b3e9504862da6076cbdc58e60528e12",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "path": "artifacts/screenshots/simli-desktop.png",
+      "role": "historical_screenshot_verify_caption",
+      "bytes": 593371,
+      "sha256": "623490705511958d70a26e8a096af196cf659dd98d96e329ef401cd1dd9a117b",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "path": "artifacts/screenshots/simli-mobile.png",
+      "role": "historical_screenshot_verify_caption",
+      "bytes": 257239,
+      "sha256": "3e3892b3c1e2839417afee7545f6639943501c992b5a7b7160f897647fd21603",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "path": "artifacts/screenshots/meshlite-desktop.png",
+      "role": "setup_screenshot_not_live",
+      "bytes": 153324,
+      "sha256": "aece0b4010489f8e4716d1424968b9bfa82c39649bd0f673a6e53649874be065",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "path": "artifacts/screenshots/meshlite-mobile.png",
+      "role": "setup_screenshot_not_live",
+      "bytes": 34217,
+      "sha256": "3514e76c619000c8cd92755c81726ad42781c6187161c4f7233c1d1de481f1b8",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "path": "artifacts/screenshots/bithuman-desktop.png",
+      "role": "setup_screenshot_not_live",
+      "bytes": 153059,
+      "sha256": "5fd8e616bc9a15ec18ccac26cb8e7d308f08c26d4a22067c56697c6796b276ba",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "path": "artifacts/screenshots/bithuman-mobile.png",
+      "role": "setup_screenshot_not_live",
+      "bytes": 33539,
+      "sha256": "1cee50782d6cc99247b9384e11dbfd2e8fcbc375a1b4a586675f34cab1aaa310",
+      "width": 390,
+      "height": 844
+    }
+  ],
+  "final_report_owner": "Antigravity",
+  "final_markdown": "LAPORAN_PERBANDINGAN_FINAL_LIVE_AVATAR.md",
+  "final_pdf_target": "pdf_documentation/evaluasi_final_livekit/easy-rent-evaluasi-final-4-live-avatar-livekit-head-it.pdf",
+  "final_pdf_created_by_this_handoff": false
+}

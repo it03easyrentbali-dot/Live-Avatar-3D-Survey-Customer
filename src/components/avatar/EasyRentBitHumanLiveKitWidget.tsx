@@ -742,7 +742,7 @@ export function EasyRentBitHumanLiveKitWidget({
               ) : (
                 <AudioLines size={12} aria-hidden="true" />
               )}
-              <span>{ACTIVITY_LABELS[activity]}</span>
+              <span>{phase === "error" ? "Belum terhubung" : ACTIVITY_LABELS[activity]}</span>
             </span>
             <button
               className="icon-button lk-close-button"
@@ -1049,7 +1049,7 @@ export function EasyRentBitHumanLiveKitWidget({
               </div>
               <div className="lk-mic-meter-wrap" aria-label="Indikator level suara mikrofon">
                 <span className="lk-mic-meter-label">
-                  {isLive ? (muted ? "Mic bisu" : "Level mic") : "Audio siap"}
+                  {isLive ? (muted ? "Mic bisu" : "Level mic") : phase === "error" ? "Audio belum aktif" : "Audio siap"}
                 </span>
                 <div className="lk-mic-bars" aria-hidden="true">
                   {micBars.map((threshold, idx) => {

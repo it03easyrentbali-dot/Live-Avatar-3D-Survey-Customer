@@ -71,4 +71,33 @@ class CloudTests(unittest.IsolatedAsyncioTestCase):
             task.cancel()
             with self.assertRaises(asyncio.CancelledError):await task
 
+    async def test_mint_timeout_is_safe_and_stops_before_avatar_start(self):
+        class TimedOut(Response):
+            async def __aenter__(self):
+                raise asyncio.TimeoutError('private-upstream-detail')
+        http = HTTP(TimedOut())
+        with patch('bithuman_cloud.aiohttp.ClientSession', return_value=http), patch.object(bithuman.AvatarSession, 'start', AsyncMock()) as start:
+            with self.assertRaises(CloudSessionError) as result:
+                await start_cloud_avatar(object(), SimpleNamespace(name='one-room'), master_secret='private-master', agent_code='A', livekit_url='wss://local.invalid')
+        message = str(result.exception)
+        self.assertIn('BITHUMAN_AUTH_TIMEOUT', message)
+        self.assertIn('20 detik', message)
+        self.assertNotIn('TimeoutError', message)
+        self.assertNotIn('private-', message)
+        self.assertNotIn('PLAN_REQUIRED', message)
+        self.assertEqual(len(http.calls), 1)
+        self.assertEqual(http.calls[0][1]['timeout'].total, 20)
+        start.assert_not_awaited()
+
+    async def test_cloud_start_timeout_is_distinct_and_closes_plugin(self):
+        with patch('bithuman_cloud.mint_runtime_token', AsyncMock(return_value='scoped-room-token')), patch.object(bithuman.AvatarSession, 'start', AsyncMock(side_effect=asyncio.TimeoutError('private-upstream-detail'))), patch.object(bithuman.AvatarSession, 'aclose', AsyncMock()) as close:
+            with self.assertRaises(CloudSessionError) as result:
+                await start_cloud_avatar(object(), SimpleNamespace(name='one-room'), master_secret='private-master', agent_code='A', livekit_url='wss://local.invalid')
+        message = str(result.exception)
+        self.assertIn('BITHUMAN_AVATAR_TIMEOUT', message)
+        self.assertNotIn('BITHUMAN_AUTH_TIMEOUT', message)
+        self.assertNotIn('private-', message)
+        self.assertNotIn('PLAN_REQUIRED', message)
+        close.assert_awaited_once()
+
 if __name__=='__main__':unittest.main()

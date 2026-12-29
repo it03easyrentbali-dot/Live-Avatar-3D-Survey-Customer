@@ -40,6 +40,12 @@ async def mint_runtime_token(*, master_secret: str, agent_code: str, room_name: 
         raise
     except CloudSessionError:
         raise
+    except asyncio.TimeoutError:
+        raise CloudSessionError(
+            "bitHuman belum merespons permintaan otorisasi dalam 20 detik "
+            "(BITHUMAN_AUTH_TIMEOUT). Avatar belum dimulai. "
+            "Periksa koneksi atau coba lagi nanti; timeout ini tidak memastikan status paket."
+        ) from None
     except Exception as exc:
         raise CloudSessionError(f"bitHuman runtime authorization unavailable ({type(exc).__name__})") from None
 
@@ -61,6 +67,12 @@ async def start_cloud_avatar(session, room, *, master_secret: str, agent_code: s
     except asyncio.CancelledError:
         await avatar.aclose()
         raise
+    except asyncio.TimeoutError:
+        await avatar.aclose()
+        raise CloudSessionError(
+            "bitHuman Cloud melewati batas waktu startup avatar "
+            "(BITHUMAN_AVATAR_TIMEOUT). Otentikasi token selesai, tetapi avatar belum siap."
+        ) from None
     except Exception as exc:
         await avatar.aclose()
         status = exc.status_code if isinstance(exc, APIStatusError) else None

@@ -55,3 +55,13 @@ The historical `/api/avatar/session` route delegates to the guarded LiveKit rout
 Local UI verification: desktop1440×900, panel1180×840/stage674.17×623; mobile390×844, panel844px tall/stage63%, four controls85.5×56px, drawer557.39px. No horizontal overflow. Drawer/panel close removed panel and all media elements; named QA browser closed. Both actual setup screenshots were visually inspected. Eleven Python tests (5Cloud+6Edge) and five Bun tests, lint/typecheck/readiness pass. These observations do not establish face fit or successful vendor session termination.
 
 Final verification: production build, lint, TypeScript and agent readiness/pickling PASS (0errors). No production deployment. Earlier room-participant readbacks were ambiguous (absent/unavailable); do not claim those alone prove Cloud billing stopped. The final cleanup readback is recorded in the local journal, and paid successful-session billing remains unverified.
+
+## Follow-up: token-service timeout (29 Dec 2026)
+
+The user reported `runtime authorization unavailable (TimeoutError)`. Safe inspection of the local dev log found ten occurrences at the runtime-token mint stage. That request has a 20-second deadline; a timeout does not identify whether the root cause is the network or the upstream service, nor does it prove an invalid credential or plan refusal. No additional vendor session attempts were made for this follow-up.
+
+The adapter now reports `BITHUMAN_AUTH_TIMEOUT` in Indonesian when token authorization times out, explicitly saying that the avatar has not started. A timeout after minting, during avatar startup, reports `BITHUMAN_AVATAR_TIMEOUT` and closes the plugin. Cancellation, scoped-token-only credentials, bounded requests and no automatic retries remain unchanged. The UI shows “Belum terhubung” and “Audio belum aktif” in ERROR instead of readiness labels; layout and shared voice pipeline are unchanged.
+
+The historical HTTP403 `PLAN_REQUIRED` remains a separate confirmed Cloud eligibility blocker. These message/cleanup regressions use a mocked HTTP/SDK boundary; they do **not** certify provider availability, live rendering or voice acceptance. Account purchase/upgrade is not authorized.
+
+Follow-up verification: lint, TypeScript, production build and agent readiness PASS; 13 Python tests (7Cloud + 6Edge) and 5Bun tests PASS. Browser **simulated error** QA at actual1440×900 and390×844 confirms ERROR, correct inactive labels and zero horizontal overflow. Close removes panel and all media elements. No vendor session was started. The owned browser sessions were closed. The local dev server was restarted for setup review.

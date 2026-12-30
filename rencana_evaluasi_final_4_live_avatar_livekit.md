@@ -55,8 +55,8 @@ Setiap branch dibuat bersih dari `origin/main` (non-destruktif terhadap kode ben
 | :--- | :--- | :--- | :--- | :--- |
 | **1/4** | `feat/livekit-1-spatialreal` | **SpatialReal** | Cek `SPATIALREAL_*` | `https://spatialreal.ai` |
 | **2/4** | `feat/livekit-2-simli` | **Simli** | Siap (`SIMLI_*`) | `https://simli.com` |
-| **3/4** | `feat/livekit-3-meshlite` | **MeshLite** | Konfigurasi terisi; live BLOCKED HTTP401 `KEY_INVALID` | `https://meshlite.io` |
-| **4/4** | `feat/livekit-4-bithuman` | **bitHuman** | Cloudcredentialsconfigured; mint200/render403 PLAN_REQUIRED | `https://bithuman.ai` |
+| **3/4** | `feat/livekit-3-meshlite` | **MeshLite** | Auth PASS setelah publishable Test diselaraskan; SDK1.11.87; render BLOCKED iframe403/AVATAR_TIMEOUT; kuota belum terkonfirmasi | `https://meshlite.io` |
+| **4/4** | `feat/livekit-4-bithuman` | **bitHuman** | Retest30Desember: key valid, akun aktif/Free, mint200 lalu Cloud403 PLAN_REQUIRED; browser mengonfirmasi gate yang sama | `https://bithuman.ai` |
 
 ---
 

@@ -1,5 +1,7 @@
 # Handoff Antigravity — Laporan Final 4 Live Avatar (LiveKit)
 
+> **Checkpoint terbaru30Des2026:** Sebelum merevisi PDF, baca `docs/qa/meshlite-comparison-disposition.md`, `docs/qa/meshlite-livekit.md` dan jurnal lokal. SourceMeshLite7729d85 mengatasi auth dengan publishableTest terdaftar/secretunchanged, SDK1.11.87. Ujiuser mobile360×800:join450ms laluERROR;render/voicebelumlulus. Dugaan kuota belum terbukti. Laporan/PDF29Desember adalah snapshot historis; pastikan statusauthbaru dan batasbukti dipropagasikan ke seluruh tabel/caption. Tidak perlu API/provider/keyrotation/upgrade atau sesi baru untuk mencatat hasilcomparisonini.
+
 Tanggal: 29 Desember 2026. Pemilik penyusunan laporan/HTML/PDF final: **Antigravity**, sesuai pilihan user. Paseo menyiapkan implementasi, bukti QA, dan handoff ini; PDF final belum dibuat pada handoff ini.
 
 ## 1. Sinkronisasi dan pembagian kerja
@@ -109,3 +111,9 @@ Paseo tidak mengirim pesan otomatis ke Antigravity dan tidak membuat PDF pada ha
 ## 7. Prompt siap ditempel ke Antigravity
 
 > Buka folder `/home/it03/.paseo/worktrees/1plp8mkn/jazzy-kolibri`. Baca `HANDOFF_ANTIGRAVITY_LAPORAN_FINAL.md`, master plan, jurnal lokal lengkap, dan `docs/handoff/live-avatar-evidence.json`. Verifikasi cwd/Git dan aset sebelum menulis; baca dokumen QA cabang lain dengan git show tanpa checkout main. Saya menunjuk Antigravity untuk menyusun Fase8 dan PDF final. Kandidat dikunci SpatialReal, Simli, MeshLite, bitHuman: jangan ganti API/provider, rotasi key, membeli paket, atau memaksakan sesi BLOCKED. Gunakan semua temuan faktual dan jelaskan perbedaan Eric/Ardi; jangan mengarang skor, harga, metrik atau screenshot LIVE. Buat laporan root serta HTML/PDF baru sesuai target handoff, audit setiap halaman PDF lewat PNG, update jurnal, dan berikan file final untuk saya review. Pertahankan semua aset lama dan keamanan secret. Jangan edit source aplikasi atau menjalankan Git/build/server bersamaan dengan agen lain.
+
+## Pembaruan sumber laporan dan retest4/4 — 30Desember2026
+
+`LAPORAN_PERBANDINGAN_FINAL_LIVE_AVATAR.md` kini sudah memperbarui ringkasan, status, matrix, risiko dan caption MeshLite, serta bukti retestbitHuman. Jadikan revisi Markdown ini dan jurnal sebagai isi baru saat mengekspor PDF; PDF/HTML lama masihsnapshot29Desemberdanbelumdiregenerasi. Janganmengambil tabel lama401dariPDFsebagaihasilbaru.
+
+BitHumanretest: keyvalid, akunactive/Free; SDKmint200tercapai2058mssetelahroute1199ms, tetapiCloud403PLAN_REQUIRED; browseractualjugaPLAN_REQUIREDtanpaAUTH_TIMEOUT,tanpaframe/audio. Ini gateaksesakun,bukansecretbaruatauLLMerror.MeshLiteauth696msPASS,render403/AVATAR_TIMEOUTBLOCKED;dugaankuotabelumterkonfirmasi. Tidakada4/4voicePASS. Baca `docs/qa/bithuman-livekit.md` dan `docs/qa/meshlite-comparison-disposition.md` versi terbaru.

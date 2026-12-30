@@ -69,3 +69,11 @@ Follow-up verification: lint, TypeScript, production build and agent readiness P
 ## Reopened investigation from final PDF
 
 See [the provider access addendum](provider-access-reinvestigation.md). Fresh unchanged-key tests found responsive and stalled routes among official DNS addresses. The Cloud adapter now selects a responsive route through bounded read-only validation, reuses that connection for mint and the real SDK, and closes unused connections. No API hostname/credential/pipeline change. The measured SDK retest reached mint200 in1045ms and then Cloud403 `PLAN_REQUIRED`; the account endpoint confirmed an active Free account. This is a transport improvement, **not** live-avatar acceptance or an entitlement workaround. The final PDF remains owned by Antigravity and was preserved.
+
+## Actual retest — 30 December2026
+
+The user requested another test of the existing candidate and credentials. Sync preserved all provider values/comments and zero duplicates. Official validate returned200 `valid:true` in7197ms; account `/v1/me` returned200, `active` / `free`, in933ms. The real installed SDK, with the existing routed transport, selected a route in1199ms, reached mint200 by2058ms from start, then receivedCloud403 `PLAN_REQUIRED`. Total diagnostic time8244ms includes cleanup; exact diagnostic-room readback0remaining. No face/audio was produced.
+
+A separate actual browser start against the normal local worker also reached `PLAN_REQUIRED`, `ERROR` and inactive audio, with no `BITHUMAN_AUTH_TIMEOUT` and no avatar frame. QA used a synthetic microphone, so no physical voice/duplex claim is made. The previous transport fix remains in place; no new code defect was demonstrated by this retest. The remaining refusal is account API/SDK entitlement on Free. No new key, provider substitution, purchase, or authorization bypass was attempted.
+
+For the next PDF revision, the root Markdown now incorporates the latest MeshLite outcome from `docs/qa/meshlite-comparison-disposition.md`: authenticationPASS after registeredTestpublishable, renderBLOCKED, quotaunconfirmed. Do not present its old401 as the current failure, or transfer bitHuman's confirmed plan gate to MeshLite. Antigravity's PDF/HTML snapshot is retained until its separate export/audit.

@@ -1,5 +1,7 @@
 # Rencana Evaluasi Final — 4 Live Avatar 3D (LiveKit) | Easy Rent Bali
 
+> **Penutupan penugasan — 30 Desember 2026:** Empat kandidat selesai dicoba dan didokumentasikan sesuai keputusan user: SpatialReal dan Simli berhasil live; MeshLite render BLOCKED (dugaan kuota/paket belum terkonfirmasi); bitHuman Cloud BLOCKED oleh paket API/SDK (403 PLAN_REQUIRED, akun Free). Ini bukan 4/4 acceptance seragam atau siap produksi. SpatialReal/MeshLite memakai render browser dengan layanan vendor, Simli/bitHuman memakai cloud; tidak ada sistem end-to-end self-hosted yang diuji. Lihat penutupan pada `LAPORAN_PERBANDINGAN_FINAL_LIVE_AVATAR.md` dan instruksi lengkap `PROMPT_ANTIGRAVITY_PDF_FINAL_HEAD_IT.md`. Ekspor revisi PDF berikutnya menjadi tugas Antigravity, bukan pekerjaan aplikasi baru.
+
 Dokumen ini menjadi panduan utama (Single Source of Truth) untuk implementasi, pengujian **Desktop & Mobile**, hingga penyusunan **Executive Decision Report** bagi Head of IT dalam memilih platform Live Avatar 3D terbaik untuk layanan pelanggan dan operasional staf Easy Rent Bali.
 
 ---

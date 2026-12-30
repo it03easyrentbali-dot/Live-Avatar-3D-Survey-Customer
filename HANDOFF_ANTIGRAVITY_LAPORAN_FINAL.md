@@ -1,5 +1,7 @@
 # Handoff Antigravity — Laporan Final 4 Live Avatar (LiveKit)
 
+> **Penutupan terbaru — 30 Desember 2026:** User menutup penugasan evaluasi 4/4 dengan 2 live berhasil (SpatialReal/Simli) dan 2 BLOCKED (MeshLite/bitHuman). Gunakan [prompt lengkap revisi PDF](PROMPT_ANTIGRAVITY_PDF_FINAL_HEAD_IT.md) sebagai instruksi terbaru bila target output/gaya di bawah berbeda. Laporan root kini memuat klasifikasi cloud/browser: tidak ada deployment sepenuhnya self-hosted yang diuji. MeshLite: kuota/paket masih dugaan, render403 terkonfirmasi; bitHuman: API/SDK mulai Creator, PLAN_REQUIRED terkonfirmasi. Jangan mengubah dua hasil ini menjadi empat voice acceptance PASS. PDF lama tetap arsip; revisi baru belum dibuat oleh Paseo.
+
 > **Checkpoint terbaru30Des2026:** Sebelum merevisi PDF, baca `docs/qa/meshlite-comparison-disposition.md`, `docs/qa/meshlite-livekit.md` dan jurnal lokal. SourceMeshLite7729d85 mengatasi auth dengan publishableTest terdaftar/secretunchanged, SDK1.11.87. Ujiuser mobile360×800:join450ms laluERROR;render/voicebelumlulus. Dugaan kuota belum terbukti. Laporan/PDF29Desember adalah snapshot historis; pastikan statusauthbaru dan batasbukti dipropagasikan ke seluruh tabel/caption. Tidak perlu API/provider/keyrotation/upgrade atau sesi baru untuk mencatat hasilcomparisonini.
 
 Tanggal: 29 Desember 2026. Pemilik penyusunan laporan/HTML/PDF final: **Antigravity**, sesuai pilihan user. Paseo menyiapkan implementasi, bukti QA, dan handoff ini; PDF final belum dibuat pada handoff ini.

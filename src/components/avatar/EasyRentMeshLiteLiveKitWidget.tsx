@@ -31,7 +31,7 @@ import {
   UNIFORM_GREETING,
 } from "@/lib/livekit/branch-config";
 import type { MeshLiteLiveKitSessionPayload } from "@/lib/livekit/types";
-import { loadMeshLite, sessionTokenFromAgent, type MeshLiteAvatar, type MeshLiteLink } from "@/lib/livekit/meshlite-client";
+import { describeMeshLiteMediaFailure, loadMeshLite, MESHLITE_SERVER, sessionTokenFromAgent, type MeshLiteAvatar, type MeshLiteLink } from "@/lib/livekit/meshlite-client";
 
 type ConnectionPhase =
   | "loading"
@@ -492,6 +492,7 @@ export function EasyRentMeshLiteLiveKitWidget({
       mediaAbortRef.current = mediaAbort;
       const avatar = sdk.mount({
         container: mediaHostRef.current, avatar: info.avatarId,
+        server: MESHLITE_SERVER,
         publishableKey: info.publishableKey,
         sessionToken: () => sessionTokenFromAgent(room, mediaAbort.signal),
         audio: "livekit", locale: "en", captions: "off", controls: "external",
@@ -511,10 +512,10 @@ export function EasyRentMeshLiteLiveKitWidget({
       link.on("started", () => { if (current()) { playbackActiveRef.current = true; setActivity("speaking"); } });
       link.on("finished", () => { if (current()) { playbackActiveRef.current = false; setActivity("listening"); } });
       link.on("audio-blocked", () => { if (current()) setAudioBlocked(true); });
-      link.on("failed", () => {
+      link.on("failed", (detail) => {
         if (!current()) return;
         releaseRoom(); setPhase("error"); setActivity("idle");
-        setError("MeshLite belum berhasil menampilkan avatar. Periksa izin embed, origin dan kuota pada Console.");
+        setError(describeMeshLiteMediaFailure(detail));
       });
       avatar.on("error", () => {
         if (!current()) return;
@@ -683,7 +684,7 @@ export function EasyRentMeshLiteLiveKitWidget({
               ) : (
                 <AudioLines size={12} aria-hidden="true" />
               )}
-              <span>{ACTIVITY_LABELS[activity]}</span>
+              <span>{phase === "error" ? "Belum terhubung" : ACTIVITY_LABELS[activity]}</span>
             </span>
             <button
               className="icon-button lk-close-button"
@@ -981,7 +982,7 @@ export function EasyRentMeshLiteLiveKitWidget({
               </div>
               <div className="lk-mic-meter-wrap" aria-label="Indikator level suara mikrofon">
                 <span className="lk-mic-meter-label">
-                  {isLive ? (muted ? "Mic bisu" : "Level mic") : "Audio siap"}
+                  {isLive ? (muted ? "Mic bisu" : "Level mic") : phase === "error" ? "Audio belum aktif" : "Audio siap"}
                 </span>
                 <div className="lk-mic-bars" aria-hidden="true">
                   {micBars.map((threshold, idx) => {

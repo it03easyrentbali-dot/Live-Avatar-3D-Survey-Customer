@@ -55,7 +55,7 @@ Setiap branch dibuat bersih dari `origin/main` (non-destruktif terhadap kode ben
 | :--- | :--- | :--- | :--- | :--- |
 | **1/4** | `feat/livekit-1-spatialreal` | **SpatialReal** | Cek `SPATIALREAL_*` | `https://spatialreal.ai` |
 | **2/4** | `feat/livekit-2-simli` | **Simli** | Siap (`SIMLI_*`) | `https://simli.com` |
-| **3/4** | `feat/livekit-3-meshlite` | **MeshLite** | Konfigurasi terisi; live BLOCKED HTTP401 `KEY_INVALID` | `https://meshlite.io` |
+| **3/4** | `feat/livekit-3-meshlite` | **MeshLite** | Auth pulih dengan publishable Test terdaftar; SDK1.11.87; render QA masih BLOCKED iframe403/AVATAR_TIMEOUT | `https://meshlite.io` |
 | **4/4** | `feat/livekit-4-bithuman` | **bitHuman** | Siap (`BITHUMAN_*`) | `https://bithuman.ai` |
 
 ---

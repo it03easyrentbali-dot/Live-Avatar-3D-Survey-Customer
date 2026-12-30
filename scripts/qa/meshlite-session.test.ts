@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { POST } from "../../src/app/api/livekit/token/route";
-import { sessionTokenFromAgent } from "../../src/lib/livekit/meshlite-client";
+import { describeMeshLiteMediaFailure, loadMeshLite, sessionTokenFromAgent } from "../../src/lib/livekit/meshlite-client";
 import type { Room } from "livekit-client";
 
 const names = ["ACTIVE_LIVEKIT_PROVIDER", "LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "MESHLITE_API_KEY", "MESHLITE_AVATAR_ID", "MESHLITE_PUBLISHABLE_KEY", "MESHLITE_PUBLIC_ORIGIN", "DEEPGRAM_API_KEY", "LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"];
@@ -40,10 +40,39 @@ test("sanitizes the provider's rejected-key RPC result", async () => {
   try { await sessionTokenFromAgent(room, new AbortController().signal); } catch (e) { message = (e as Error).message; }
   expect(message.includes("KEY_INVALID")).toBe(true);
   expect(message.includes("private-details")).toBe(false);
+  expect(message.includes("Perbarui secret")).toBe(false);
 });
 test("does not request provider credentials after cancellation", async () => {
   const signal = new AbortController(); signal.abort(); let requested = false;
   const room = { remoteParticipants: new Map(), localParticipant: { performRpc: async () => { requested = true; } } } as unknown as Room;
   try { await sessionTokenFromAgent(room, signal.signal); } catch { /* expected abort */ }
   expect(requested).toBe(false);
+});
+test("distinguishes observed render timeout without echoing upstream details", () => {
+  const message = describeMeshLiteMediaFailure({code:"AVATAR_TIMEOUT", token:"do-not-echo", message:"private-upstream"});
+  expect(message).toContain("AVATAR_TIMEOUT");
+  expect(message).not.toContain("KEY_INVALID");
+  expect(message).not.toContain("do-not-echo");
+  expect(message).not.toContain("private-upstream");
+  expect(describeMeshLiteMediaFailure({code:"private-upstream"})).not.toContain("private-upstream");
+});
+test("replaces stale player with the official Console187 script before mounting", async () => {
+  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const savedDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const script = {src:"", async:false, crossOrigin:"", remove() {}, onload:undefined as (()=>void)|undefined};
+  const browser = {MeshLite:{version:"1.11.85"}, setTimeout, clearTimeout};
+  Object.defineProperty(globalThis,"window",{configurable:true,value:browser});
+  Object.defineProperty(globalThis,"document",{configurable:true,value:{
+    createElement:()=>script,
+    head:{appendChild:()=>queueMicrotask(()=>{browser.MeshLite={version:"1.11.87"};script.onload?.();})},
+  }});
+  try {
+    const sdk = await loadMeshLite();
+    expect(script.src).toBe("https://console.meshlite.io/sdk/1.11.87/meshlite.js");
+    expect(script.crossOrigin).toBe("anonymous");
+    expect(sdk.version).toBe("1.11.87");
+  } finally {
+    if(savedWindow)Object.defineProperty(globalThis,"window",savedWindow);else Reflect.deleteProperty(globalThis,"window");
+    if(savedDocument)Object.defineProperty(globalThis,"document",savedDocument);else Reflect.deleteProperty(globalThis,"document");
+  }
 });

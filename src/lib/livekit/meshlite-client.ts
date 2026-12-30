@@ -1,7 +1,18 @@
 import type { Room } from "livekit-client";
 
-// Official CDN SDK1.11.85 exports window.MeshLite (there is no npm SDK).
-// Contract checked against the fetched version and plugin0.4.0 README.
+// Official Console contract30Dec2026 requires player1.11.87.
+export const MESHLITE_SDK_VERSION = "1.11.87";
+export const MESHLITE_SERVER = "https://console.meshlite.io";
+
+export function describeMeshLiteMediaFailure(detail: Record<string, unknown>): string {
+  if (detail.code === "AVATAR_TIMEOUT") {
+    return "MeshLite belum menyiapkan wajah dalam batas waktu (AVATAR_TIMEOUT). Jika dokumen iframe ditolak HTTP 403, periksa akses embed pada Console. Token sesi berhasil belum berarti render wajah siap.";
+  }
+  if (detail.code === "SDK_UPGRADE_REQUIRED") {
+    return `MeshLite meminta player terbaru (SDK_UPGRADE_REQUIRED). Versi konfigurasi saat ini ${MESHLITE_SDK_VERSION}; muat ulang halaman.`;
+  }
+  return "MeshLite belum berhasil menampilkan avatar. Periksa izin embed, origin dan kuota pada Console.";
+}
 export type MeshLiteLink = {
   on: (event: string, callback: (detail: Record<string, unknown>) => void) => unknown;
   resumeAudio: () => Promise<void>;
@@ -16,6 +27,7 @@ type MeshLiteSDK = {
   version: string;
   mount: (options: {
     container: HTMLElement;
+    server: string;
     avatar: string;
     publishableKey: string;
     sessionToken: () => Promise<string>;
@@ -33,11 +45,11 @@ declare global { interface Window { MeshLite?: MeshLiteSDK } }
 
 let loading: Promise<MeshLiteSDK> | undefined;
 export function loadMeshLite(): Promise<MeshLiteSDK> {
-  if (window.MeshLite?.version === "1.11.85") return Promise.resolve(window.MeshLite);
+  if (window.MeshLite?.version === MESHLITE_SDK_VERSION) return Promise.resolve(window.MeshLite);
   if (loading) return loading;
   loading = new Promise<MeshLiteSDK>((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = "https://console.meshlite.io/sdk/1.11.85/meshlite.js";
+    script.src = `${MESHLITE_SERVER}/sdk/${MESHLITE_SDK_VERSION}/meshlite.js`;
     script.async = true;
     script.crossOrigin = "anonymous";
     const fail = () => {
@@ -50,7 +62,7 @@ export function loadMeshLite(): Promise<MeshLiteSDK> {
     script.onerror = fail;
     script.onload = () => {
       window.clearTimeout(timer);
-      if (window.MeshLite?.version !== "1.11.85") return fail();
+      if (window.MeshLite?.version !== MESHLITE_SDK_VERSION) return fail();
       resolve(window.MeshLite);
     };
     document.head.appendChild(script);
@@ -83,7 +95,7 @@ export async function sessionTokenFromAgent(room: Room, signal: AbortSignal): Pr
             try { providerCode = JSON.parse(reason.data).code; } catch { /* safe generic error below */ }
           }
           if (providerCode === "KEY_INVALID") {
-            throw new Error("MeshLite menolak MESHLITE_API_KEY (KEY_INVALID). Perbarui secret dan publishable key dari workspace yang sama.");
+            throw new Error("MeshLite menolak autentikasi sesi (KEY_INVALID). Periksa pengenalan key dan pasangan Test pada Console; jangan revoke atau membuat secret baru berulang.");
           }
           throw new Error("MeshLite menolak sesi avatar. Periksa key, izin embed, avatar dan origin pada Console.");
         }

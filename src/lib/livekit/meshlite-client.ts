@@ -1,7 +1,7 @@
 import type { Room } from "livekit-client";
 
-// Official Console contract30Dec2026 requires player1.11.87.
-export const MESHLITE_SDK_VERSION = "1.11.87";
+// Official /api/v1/sdk/stable release checked 2 Jan 2027; types fetched before use.
+export const MESHLITE_SDK_VERSION = "1.11.88";
 export const MESHLITE_SERVER = "https://console.meshlite.io";
 
 export function describeMeshLiteMediaFailure(detail: Record<string, unknown>): string {

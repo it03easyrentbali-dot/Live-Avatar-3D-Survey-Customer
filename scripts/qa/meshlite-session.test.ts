@@ -56,7 +56,7 @@ test("distinguishes observed render timeout without echoing upstream details", (
   expect(message).not.toContain("private-upstream");
   expect(describeMeshLiteMediaFailure({code:"private-upstream"})).not.toContain("private-upstream");
 });
-test("replaces stale player with the official Console187 script before mounting", async () => {
+test("replaces stale player with the official stable188 script before mounting", async () => {
   const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
   const savedDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
   const script = {src:"", async:false, crossOrigin:"", remove() {}, onload:undefined as (()=>void)|undefined};
@@ -64,13 +64,13 @@ test("replaces stale player with the official Console187 script before mounting"
   Object.defineProperty(globalThis,"window",{configurable:true,value:browser});
   Object.defineProperty(globalThis,"document",{configurable:true,value:{
     createElement:()=>script,
-    head:{appendChild:()=>queueMicrotask(()=>{browser.MeshLite={version:"1.11.87"};script.onload?.();})},
+    head:{appendChild:()=>queueMicrotask(()=>{browser.MeshLite={version:"1.11.88"};script.onload?.();})},
   }});
   try {
     const sdk = await loadMeshLite();
-    expect(script.src).toBe("https://console.meshlite.io/sdk/1.11.87/meshlite.js");
+    expect(script.src).toBe("https://console.meshlite.io/sdk/1.11.88/meshlite.js");
     expect(script.crossOrigin).toBe("anonymous");
-    expect(sdk.version).toBe("1.11.87");
+    expect(sdk.version).toBe("1.11.88");
   } finally {
     if(savedWindow)Object.defineProperty(globalThis,"window",savedWindow);else Reflect.deleteProperty(globalThis,"window");
     if(savedDocument)Object.defineProperty(globalThis,"document",savedDocument);else Reflect.deleteProperty(globalThis,"document");

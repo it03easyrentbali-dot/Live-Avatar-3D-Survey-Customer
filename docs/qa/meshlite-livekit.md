@@ -1,3 +1,7 @@
+# Pembaruan 2 Januari 2027
+
+Retest dengan konfigurasi akun baru: helper resmi **401 KEY_INVALID (637 ms)**; browser iframe SDK187 dan stable188 sama-sama **403 `cf-mitigated: challenge`** lalu AVATAR_TIMEOUT. Pin player diperbarui ke1.11.88 setelah verifikasi endpoint rilis dan types resmi. Ini bukti challenge Cloudflare dan gate autentikasi, bukan bukti kuota habis. Bukti authPASS30Desember di bawah tetap historis untuk konfigurasi sebelumnya. Lihat [hasil lengkap dan screenshot retest](meshlite-retest-2027-01-02.md). Core pipeline/UI tetap; tidak ada live voice/render yang diklaim lulus.
+
 # MeshLite3/4 — integration and acceptance
 
 Base: Simli Ardi final4594315. Scope: localhost only, no production/database. User ACCs earlier Eric continuity; new Ardi voice acceptance is separate.

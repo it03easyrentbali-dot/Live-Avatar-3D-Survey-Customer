@@ -31,7 +31,7 @@ import {
   UNIFORM_GREETING,
 } from "@/lib/livekit/branch-config";
 import type { MeshLiteLiveKitSessionPayload } from "@/lib/livekit/types";
-import { createMeshLiteTokenSource, describeMeshLiteMediaFailure, loadMeshLite, MESHLITE_SERVER, type MeshLiteAvatar, type MeshLiteLink } from "@/lib/livekit/meshlite-client";
+import { armMeshLiteStartupDeadline, createMeshLiteTokenSource, describeMeshLiteMediaFailure, loadMeshLite, MESHLITE_SERVER, type MeshLiteAvatar, type MeshLiteLink } from "@/lib/livekit/meshlite-client";
 
 type ConnectionPhase =
   | "loading"
@@ -501,6 +501,11 @@ export function EasyRentMeshLiteLiveKitWidget({
       const tokens = createMeshLiteTokenSource(room, mediaAbort.signal, failSession);
       let authenticated = false;
       let pendingMediaFailure: string | null = null;
+      const cancelDeadline = armMeshLiteStartupDeadline(mediaAbort.signal, () => {
+        failSession(authenticated
+          ? "Autentikasi MeshLite berhasil, tetapi wajah belum aktif setelah 60 detik (RENDER_TIMEOUT). Sesi dihentikan untuk menghemat kuota. Periksa respons dokumen iframe dan kebijakan embed vendor; timeout ini bukan bukti key salah atau kuota habis."
+          : "Startup MeshLite belum selesai setelah 60 detik (STARTUP_TIMEOUT). Sesi dihentikan; periksa koneksi worker dan autentikasi sebelum mencoba lagi.");
+      });
       const avatar = sdk.mount({
         container: mediaHostRef.current, avatar: info.avatarId,
         server: MESHLITE_SERVER,
@@ -515,6 +520,7 @@ export function EasyRentMeshLiteLiveKitWidget({
       linkRef.current = link;
       link.on("ready", () => {
         if (!current()) return;
+        cancelDeadline();
         setHasRemoteVideo(true);
         setPhase("live");
         setVideoMs((prev) => prev ?? Math.round(performance.now() - startedAt));

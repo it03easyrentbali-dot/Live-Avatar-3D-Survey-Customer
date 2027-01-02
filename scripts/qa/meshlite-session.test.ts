@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { POST } from "../../src/app/api/livekit/token/route";
-import { createMeshLiteTokenSource, describeMeshLiteMediaFailure, loadMeshLite, sessionTokenFromAgent } from "../../src/lib/livekit/meshlite-client";
+import { armMeshLiteStartupDeadline, createMeshLiteTokenSource, describeMeshLiteMediaFailure, loadMeshLite, sessionTokenFromAgent } from "../../src/lib/livekit/meshlite-client";
 import type { Room } from "livekit-client";
 
 const names = ["ACTIVE_LIVEKIT_PROVIDER", "LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "MESHLITE_API_KEY", "MESHLITE_AVATAR_ID", "MESHLITE_PUBLISHABLE_KEY", "MESHLITE_PUBLIC_ORIGIN", "DEEPGRAM_API_KEY", "LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"];
@@ -91,6 +91,22 @@ test("labels RPC transport timeout without claiming provider auth or quota failu
   expect(message).not.toContain("KEY_INVALID");
   expect(message).not.toContain("private-upstream");
   expect(message).not.toContain("private-session");
+});
+
+test("startup deadline ends a silent embed but never fires after ready or cancellation", async () => {
+  const controller=new AbortController();let fired=0;
+  armMeshLiteStartupDeadline(controller.signal,()=>{fired++;},5);
+  await new Promise(resolve=>setTimeout(resolve,15));
+  expect(fired).toBe(1);
+  const cancel=armMeshLiteStartupDeadline(controller.signal,()=>{fired++;},5);
+  cancel();
+  const other=new AbortController();
+  armMeshLiteStartupDeadline(other.signal,()=>{fired++;},5);
+  other.abort();
+  const alreadyAborted=new AbortController();alreadyAborted.abort();
+  armMeshLiteStartupDeadline(alreadyAborted.signal,()=>{fired++;},5);
+  await new Promise(resolve=>setTimeout(resolve,15));
+  expect(fired).toBe(1);
 });
 test("distinguishes observed render timeout without echoing upstream details", () => {
   const message = describeMeshLiteMediaFailure({code:"AVATAR_TIMEOUT", token:"do-not-echo", message:"private-upstream"});

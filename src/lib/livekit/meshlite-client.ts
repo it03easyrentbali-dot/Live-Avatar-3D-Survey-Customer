@@ -57,6 +57,25 @@ declare global { interface Window { MeshLite?: MeshLiteSDK } }
 
 let loading: Promise<MeshLiteSDK> | undefined;
 
+export function armMeshLiteStartupDeadline(
+  signal: AbortSignal, onTimeout: () => void, timeoutMs = 60_000,
+): () => void {
+  if (signal.aborted) return () => undefined;
+  let settled = false;
+  const cancel = () => {
+    settled = true;
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
+  };
+  const timer = setTimeout(() => {
+    if (settled || signal.aborted) return;
+    cancel();
+    onTimeout();
+  }, timeoutMs);
+  signal.addEventListener("abort", cancel, { once: true });
+  return cancel;
+}
+
 export function createMeshLiteTokenSource(
   room: Room, signal: AbortSignal, onFailure: (message: string) => void,
 ) {

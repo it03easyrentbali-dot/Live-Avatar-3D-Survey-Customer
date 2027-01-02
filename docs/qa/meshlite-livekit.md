@@ -1,3 +1,9 @@
+# Current acceptance — 2 January 2027
+
+Company MeshLite is now LIVE in the independent evaluator browser. SDK 1.11.88 and iframe HTTP 200; three question types answered, but 3 of 6 observed submissions produced no playback within their observation windows. Filled AI matrix **3.28/5**, latency 16.607–32.386 s and exact limitations: [current evaluator QA](meshlite-evaluator-matrix-2027-01-02.md). Physical mic, spoken barge-in and quantified lip-sync remain unverified. No code or UI change for this evaluation.
+
+## Historical setup and blocked tests (preserved)
+
 # Pembaruan 2 Januari 2027
 
 Retest dengan konfigurasi akun baru: helper resmi **401 KEY_INVALID (637 ms)**; browser iframe SDK187 dan stable188 sama-sama **403 `cf-mitigated: challenge`** lalu AVATAR_TIMEOUT. Pin player diperbarui ke1.11.88 setelah verifikasi endpoint rilis dan types resmi. Ini bukti challenge Cloudflare dan gate autentikasi, bukan bukti kuota habis. Bukti authPASS30Desember di bawah tetap historis untuk konfigurasi sebelumnya. Lihat [hasil lengkap dan screenshot retest](meshlite-retest-2027-01-02.md). Core pipeline/UI tetap; tidak ada live voice/render yang diklaim lulus.

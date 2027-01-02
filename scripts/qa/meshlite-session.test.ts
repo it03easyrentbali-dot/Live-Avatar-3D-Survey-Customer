@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { POST } from "../../src/app/api/livekit/token/route";
-import { describeMeshLiteMediaFailure, loadMeshLite, sessionTokenFromAgent } from "../../src/lib/livekit/meshlite-client";
+import { createMeshLiteTokenSource, describeMeshLiteMediaFailure, loadMeshLite, sessionTokenFromAgent } from "../../src/lib/livekit/meshlite-client";
 import type { Room } from "livekit-client";
 
 const names = ["ACTIVE_LIVEKIT_PROVIDER", "LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "MESHLITE_API_KEY", "MESHLITE_AVATAR_ID", "MESHLITE_PUBLISHABLE_KEY", "MESHLITE_PUBLIC_ORIGIN", "DEEPGRAM_API_KEY", "LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"];
@@ -47,6 +47,50 @@ test("does not request provider credentials after cancellation", async () => {
   const room = { remoteParticipants: new Map(), localParticipant: { performRpc: async () => { requested = true; } } } as unknown as Room;
   try { await sessionTokenFromAgent(room, signal.signal); } catch { /* expected abort */ }
   expect(requested).toBe(false);
+});
+
+test("reports the original rejected-key RPC before the SDK can replace it with PROVIDER", async () => {
+  const order: string[] = [];
+  const room = { remoteParticipants: new Map([["worker", { identity: "worker", isAgent: true }]]), localParticipant: { performRpc: async () => { throw { code: 2001, data: JSON.stringify({ code: "KEY_INVALID", token: "private-upstream" }) }; } } } as unknown as Room;
+  await sessionTokenFromAgent(room, new AbortController().signal, (message) => {
+    expect(message).toContain("KEY_INVALID");
+    expect(message).not.toContain("private-upstream");
+    order.push("specific-error");
+  }).catch(() => { order.push("sdk-rejection"); });
+  expect(order).toEqual(["specific-error", "sdk-rejection"]);
+});
+
+test("never reports a stale error after a session was cancelled during its RPC", async () => {
+  const controller = new AbortController(); let reported = false;
+  const room = { remoteParticipants: new Map([["worker", { identity: "worker", isAgent: true }]]), localParticipant: { performRpc: async () => { controller.abort(); throw { code: 2001, data: JSON.stringify({code:"KEY_INVALID"}) }; } } } as unknown as Room;
+  await sessionTokenFromAgent(room, controller.signal, () => {reported=true;}).catch(() => undefined);
+  expect(reported).toBe(false);
+});
+
+test("authentication preflight and SDK initial callback share one token; reconnect gets a fresh one", async () => {
+  let requests=0;
+  const room={remoteParticipants:new Map([["agent",{identity:"agent",isAgent:true}]]),localParticipant:{performRpc:async()=>JSON.stringify({sessionToken:`ephemeral-test-${++requests}`})}} as unknown as Room;
+  const source=createMeshLiteTokenSource(room,new AbortController().signal,()=>undefined);
+  expect(await Promise.all([source.initial(),source.forAvatar({reason:"initial"})])).toEqual(["ephemeral-test-1","ephemeral-test-1"]);
+  expect(requests).toBe(1);
+  expect(await source.forAvatar({reason:"reconnect"})).toBe("ephemeral-test-2");
+});
+
+test("uses milliseconds for the installed LiveKit RPC response timeout", async () => {
+  let timeout: number | undefined;
+  const room={remoteParticipants:new Map([["agent",{identity:"agent",isAgent:true}]]),localParticipant:{performRpc:async(options:{responseTimeout:number})=>{timeout=options.responseTimeout;return JSON.stringify({sessionToken:"ephemeral-unit-token"});}}} as unknown as Room;
+  await sessionTokenFromAgent(room,new AbortController().signal);
+  expect(timeout).toBe(20_000);
+});
+
+test("labels RPC transport timeout without claiming provider auth or quota failure", async () => {
+  const room={remoteParticipants:new Map([["agent",{identity:"agent",isAgent:true}]]),localParticipant:{performRpc:async()=>{throw {code:1502,message:"private-upstream",data:"private-session"};}}} as unknown as Room;
+  let message="";
+  await sessionTokenFromAgent(room,new AbortController().signal,(safe)=>{message=safe;}).catch(()=>undefined);
+  expect(message).toContain("RPC timeout");
+  expect(message).not.toContain("KEY_INVALID");
+  expect(message).not.toContain("private-upstream");
+  expect(message).not.toContain("private-session");
 });
 test("distinguishes observed render timeout without echoing upstream details", () => {
   const message = describeMeshLiteMediaFailure({code:"AVATAR_TIMEOUT", token:"do-not-echo", message:"private-upstream"});

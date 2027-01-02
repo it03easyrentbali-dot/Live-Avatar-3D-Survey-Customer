@@ -31,7 +31,7 @@ import {
   UNIFORM_GREETING,
 } from "@/lib/livekit/branch-config";
 import type { MeshLiteLiveKitSessionPayload } from "@/lib/livekit/types";
-import { describeMeshLiteMediaFailure, loadMeshLite, MESHLITE_SERVER, sessionTokenFromAgent, type MeshLiteAvatar, type MeshLiteLink } from "@/lib/livekit/meshlite-client";
+import { createMeshLiteTokenSource, describeMeshLiteMediaFailure, loadMeshLite, MESHLITE_SERVER, type MeshLiteAvatar, type MeshLiteLink } from "@/lib/livekit/meshlite-client";
 
 type ConnectionPhase =
   | "loading"
@@ -490,11 +490,22 @@ export function EasyRentMeshLiteLiveKitWidget({
       if (generation !== generationRef.current || !mediaHostRef.current) return;
       const mediaAbort = new AbortController();
       mediaAbortRef.current = mediaAbort;
+      const current = () => generation === generationRef.current;
+      const failSession = (message: string) => {
+        if (!current()) return;
+        // Invalidate this generation before teardown emits more SDK events.
+        releaseRoom();
+        setPhase("error"); setActivity("idle");
+        setNotice(null); setError(message);
+      };
+      const tokens = createMeshLiteTokenSource(room, mediaAbort.signal, failSession);
+      let authenticated = false;
+      let pendingMediaFailure: string | null = null;
       const avatar = sdk.mount({
         container: mediaHostRef.current, avatar: info.avatarId,
         server: MESHLITE_SERVER,
         publishableKey: info.publishableKey,
-        sessionToken: () => sessionTokenFromAgent(room, mediaAbort.signal),
+        sessionToken: tokens.forAvatar,
         audio: "livekit", locale: "en", captions: "off", controls: "external",
         languageControl: "external", appearance: "seamless", background: "opaque",
         newSession: true,
@@ -502,7 +513,6 @@ export function EasyRentMeshLiteLiveKitWidget({
       avatarRef.current = avatar;
       const link = avatar.attachLiveKit(room, { fallback: false });
       linkRef.current = link;
-      const current = () => generation === generationRef.current;
       link.on("ready", () => {
         if (!current()) return;
         setHasRemoteVideo(true);
@@ -514,8 +524,10 @@ export function EasyRentMeshLiteLiveKitWidget({
       link.on("audio-blocked", () => { if (current()) setAudioBlocked(true); });
       link.on("failed", (detail) => {
         if (!current()) return;
-        releaseRoom(); setPhase("error"); setActivity("idle");
-        setError(describeMeshLiteMediaFailure(detail));
+        pendingMediaFailure = describeMeshLiteMediaFailure(detail);
+        // A blocked iframe can fail before the official auth RPC replies. Keep
+        // its error until preflight completes so it can't hide a precise 401.
+        if (authenticated) failSession(pendingMediaFailure);
       });
       avatar.on("error", () => {
         if (!current()) return;
@@ -531,12 +543,23 @@ export function EasyRentMeshLiteLiveKitWidget({
       await room.startAudio().catch(() => {
         setAudioBlocked(true);
       });
-
+      if (!current()) return;
       await room.localParticipant.setMicrophoneEnabled(true, {
         echoCancellation: true,
         noiseSuppression: true,
         autoGainControl: true,
       });
+      if (!current()) return;
+      // Publish the mic first: the installed Python RTC waits for an ACTIVE
+      // visitor before registering its RPC handler. Then check the shared
+      // handoff, even if an embed challenge blocked the SDK callback.
+      await tokens.initial();
+      if (!current()) return;
+      authenticated = true;
+      if (pendingMediaFailure) {
+        failSession(pendingMediaFailure);
+        return;
+      }
 
       for (const remote of room.remoteParticipants.values()) {
         syncAgentState(remote);

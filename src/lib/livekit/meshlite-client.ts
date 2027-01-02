@@ -5,6 +5,18 @@ export const MESHLITE_SDK_VERSION = "1.11.88";
 export const MESHLITE_SERVER = "https://console.meshlite.io";
 
 export function describeMeshLiteMediaFailure(detail: Record<string, unknown>): string {
+  if (detail.code === "KEY_INVALID") {
+    return "MeshLite menolak pembuatan sesi (KEY_INVALID / HTTP 401). LiveKit dapat terhubung, tetapi pasangan secret/publishable belum diterima oleh MeshLite. Minta pemeriksaan pengenalan key pada project/environment yang sama; jangan membuat key baru berulang.";
+  }
+  if (detail.code === "ORIGIN_NOT_ALLOWED" || detail.code === "ENVIRONMENT_MISMATCH") {
+    return "MeshLite menolak origin atau environment sesi. Cocokkan origin localhost dan pasangan key Test pada project yang sama di Console.";
+  }
+  if (detail.code === "AVATAR_NOT_ALLOWED") {
+    return "MeshLite menolak akses avatar (AVATAR_NOT_ALLOWED). Periksa avatar yang diizinkan untuk project dan paket pada Console.";
+  }
+  if (detail.code === "QUOTA" || detail.code === "PLAN_REQUIRED") {
+    return "MeshLite melaporkan batas kuota atau akses paket. Periksa entitlement pada Console; status ini berasal dari respons provider, bukan perkiraan dari timeout.";
+  }
   if (detail.code === "AVATAR_TIMEOUT") {
     return "MeshLite belum menyiapkan wajah dalam batas waktu (AVATAR_TIMEOUT). Jika dokumen iframe ditolak HTTP 403, periksa akses embed pada Console. Token sesi berhasil belum berarti render wajah siap.";
   }
@@ -30,7 +42,7 @@ type MeshLiteSDK = {
     server: string;
     avatar: string;
     publishableKey: string;
-    sessionToken: () => Promise<string>;
+    sessionToken: (request?: { reason: "initial" | "reconnect" | "expired" }) => Promise<string>;
     audio: "livekit";
     locale: "en";
     captions: "off";
@@ -44,6 +56,23 @@ type MeshLiteSDK = {
 declare global { interface Window { MeshLite?: MeshLiteSDK } }
 
 let loading: Promise<MeshLiteSDK> | undefined;
+
+export function createMeshLiteTokenSource(
+  room: Room, signal: AbortSignal, onFailure: (message: string) => void,
+) {
+  let initial: Promise<string> | undefined;
+  const getInitial = () => initial ??= sessionTokenFromAgent(room, signal, onFailure);
+  return {
+    initial: getInitial,
+    // Share the initial handoff with preflight; never reuse a consumed token on
+    // a later reconnect/expiry. Tokens stay only in this session's closure.
+    forAvatar: (request?: { reason: "initial" | "reconnect" | "expired" }) =>
+      !request || request.reason === "initial"
+        ? getInitial()
+        : sessionTokenFromAgent(room, signal, onFailure),
+  };
+}
+
 export function loadMeshLite(): Promise<MeshLiteSDK> {
   if (window.MeshLite?.version === MESHLITE_SDK_VERSION) return Promise.resolve(window.MeshLite);
   if (loading) return loading;
@@ -70,7 +99,22 @@ export function loadMeshLite(): Promise<MeshLiteSDK> {
   return loading;
 }
 
-export async function sessionTokenFromAgent(room: Room, signal: AbortSignal): Promise<string> {
+export async function sessionTokenFromAgent(
+  room: Room,
+  signal: AbortSignal,
+  onFailure?: (message: string) => void,
+): Promise<string> {
+  try {
+    return await requestSessionToken(room, signal);
+  } catch (reason) {
+    // The SDK normalizes rejected callbacks to a generic PROVIDER event. Surface
+    // our sanitized RPC result first; a cancelled/old session must never update UI.
+    if (!signal.aborted && reason instanceof Error) onFailure?.(reason.message);
+    throw reason;
+  }
+}
+
+async function requestSessionToken(room: Room, signal: AbortSignal): Promise<string> {
   const deadline = performance.now() + 45000;
   while (!signal.aborted && performance.now() < deadline) {
     const agent = [...room.remoteParticipants.values()].find((p) => p.isAgent);
@@ -80,7 +124,8 @@ export async function sessionTokenFromAgent(room: Room, signal: AbortSignal): Pr
           destinationIdentity: agent.identity,
           method: "meshlite.session_token",
           payload: "{}",
-          responseTimeout: 20,
+          // livekit-client 2.26.3 uses milliseconds, not Python's seconds.
+          responseTimeout: 20_000,
         });
         if (signal.aborted) throw new DOMException("Session ended", "AbortError");
         const result: unknown = JSON.parse(reply);
@@ -94,10 +139,10 @@ export async function sessionTokenFromAgent(room: Room, signal: AbortSignal): Pr
           if (reason && typeof reason === "object" && "data" in reason && typeof reason.data === "string") {
             try { providerCode = JSON.parse(reason.data).code; } catch { /* safe generic error below */ }
           }
-          if (providerCode === "KEY_INVALID") {
-            throw new Error("MeshLite menolak autentikasi sesi (KEY_INVALID). Periksa pengenalan key dan pasangan Test pada Console; jangan revoke atau membuat secret baru berulang.");
+          if ([1501, 1502, 1503, 1506].includes(Number(code))) {
+            throw new Error("Permintaan sesi avatar melalui LiveKit tidak selesai (RPC timeout atau koneksi ditutup). Ini belum membuktikan key salah atau kuota habis. Periksa status worker dan jaringan, lalu mulai ulang sesi.");
           }
-          throw new Error("MeshLite menolak sesi avatar. Periksa key, izin embed, avatar dan origin pada Console.");
+          throw new Error(describeMeshLiteMediaFailure({ code: providerCode }));
         }
       }
     }

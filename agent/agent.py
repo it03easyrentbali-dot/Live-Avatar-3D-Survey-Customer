@@ -13,7 +13,6 @@ so Head of IT only needs to switch branch and run `npm run dev`.
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import os
@@ -30,6 +29,7 @@ from livekit.plugins import deepgram, openai, silero, meshlite
 from knowledge import UNIFORM_GREETING, build_easyrent_instructions
 from voice_turn_policy import avatar_turn_handling
 from edge_tts_adapter import shared_edge_tts, EDGE_VOICE
+from meshlite_startup import start_avatar_and_greet
 
 # Locked default fallback & explicit agent dispatch name for branch `feat/livekit-3-meshlite`
 BRANCH_DEFAULT_LIVEKIT_PROVIDER = "meshlite"
@@ -241,18 +241,16 @@ async def entrypoint(ctx: JobContext) -> None:
     # Official plugin0.4.0 creates the provider session in the agent and hands
     # the single-use token only to this visitor through meshlite.session_token.
     avatar = meshlite.AvatarSession(**credentials, sample_rate=16000, language="id")
-    await avatar.start(session, room=ctx.room)
+    # Register cleanup even when startup is cancelled while waiting for a visitor.
     ctx.add_shutdown_callback(avatar.aclose)
-
-    await session.start(
+    started = await start_avatar_and_greet(
+        avatar, session, ctx.room,
         agent=EasyRentAssistant(),
-        room=ctx.room,
         room_options=room_io.RoomOptions(text_input=True),
+        greeting=UNIFORM_GREETING,
     )
-    # Brief settle so client browser attaches MeshLite video & audio tracks before greeting starts
-    await asyncio.sleep(0.4)
-    # Uniform apple-to-apple opening greeting across all 4 candidates
-    await session.say(UNIFORM_GREETING, allow_interruptions=True, add_to_chat_ctx=True)
+    if not started:
+        ctx.shutdown(reason="MeshLite startup ended without greeting")
 
 
 def main() -> None:
